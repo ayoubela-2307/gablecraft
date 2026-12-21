@@ -173,7 +173,7 @@ def crates(b: Build, x: int, y: int, z: int, n: int = 5, seed: int = 0) -> int:
             b.set(x + dx, y, z + dz, goods[int(hash01(x + dx, y, z + dz, seed) * len(goods))])
             placed.append((dx, dz))
     for dx, dz in placed[:n - len(placed)]:
-        if "composter" not in b.get(x + dx, y, z + dz):
+        if not any(k in b.get(x + dx, y, z + dz) for k in ("composter", "chest")):      # their tops hold nothing
             b.set(x + dx, y + 1, z + dz, ("barrel[facing=up]", "lantern[hanging=false]", "potted_fern")[int(hash01(dx, 9, dz, seed) * 3)])
     return len(b.blocks) - n0
 
@@ -304,3 +304,90 @@ def flower_bed(b: Build, x0: int, z0: int, x1: int, z1: int, y: int, back: str =
                 group = middle if share < 0.7 else low
                 b.set(x, y + 1, z, group[drift % len(group)])
     return len(b.blocks) - n0
+
+
+# --- boats: built with the stern at (0, 0, 0), bow to the east, the water surface at y = 0 ------------------
+BOATS = ("row", "sail")
+_TURNS = {"east": 0, "south": 1, "west": 2, "north": 3}
+
+
+def _rowboat(wood, paint, gear) -> Build:
+    f, p, b = family(wood), family(paint), Build("rowboat")
+    for x in range(1, 5):
+        b.set(x, 0, -1, f"{f.stairs}[facing=south,half=top]")
+        b.set(x, 0, 1, f"{f.stairs}[facing=north,half=top]")
+        b.set(x, 0, 0, f"{f.slab}[type=bottom]")
+        b.set(x, 1, 0, "air")
+        for z in (-1, 1):
+            b.set(x, 1, z, f"{p.slab}[type=bottom]")
+    b.set(0, 0, 0, f"{f.stairs}[facing=east,half=top]")
+    b.set(5, 0, 0, f"{f.stairs}[facing=west,half=top]")
+    b.set(0, 1, 0, f"{p.slab}[type=bottom]")
+    b.set(5, 1, 0, f"{p.stairs}[facing=west,half=top]")
+    b.set(2, 0, 0, f"{f.slab}[type=top]")                       # the thwart
+    if gear:
+        b.set(4, 0, 0, "barrel[facing=up]")
+        b.set(1, 0, 0, f.planks)
+        b.set(1, 1, 0, "cobweb")                               # a net left aboard
+    return b
+
+
+def _sailboat(wood, paint, sail, raised, gear) -> Build:
+    f, p, b = family(wood), family(paint), Build("sailboat")
+    hull = family("dark_oak").planks
+    for x, w in enumerate((1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0)):
+        for z in range(-w, w + 1):
+            edge = abs(z) == w or x in (0, 12)
+            if 0 < x < 11 and abs(z) < w:
+                b.set(x, -1, z, hull)                          # the keel, under water
+            b.set(x, 0, z, hull if edge else f.planks)
+            b.set(x, 1, z, p.planks if edge else "air")
+    for z in (-2, 2):
+        b.set(10, 1, z, f"{p.stairs}[facing=west,half=top]")
+        b.set(0, 1, z, f"{p.stairs}[facing=east,half=top]")
+    for x in (10, 11):
+        for z in (-1, 1):
+            b.set(x, 2, z, f"{p.slab}[type=bottom]")
+    for z in (-1, 0, 1):
+        b.set(0, 2, z, f"{p.slab}[type=bottom]")
+    b.set(12, 2, 0, f"{p.stairs}[facing=west,half=top]")
+    b.fill(13, 2, 0, 14, 2, 0, f.fence)                       # the bowsprit
+    b.set(11, 1, 0, f"{p.slab}[type=top]")
+    b.fill(2, 1, -1, 3, 1, 1, f.planks)                        # the cuddy
+    b.fill(2, 2, -1, 3, 2, 1, f"{f.slab}[type=bottom]")
+    b.set(4, 1, 0, f"{f.trapdoor}[facing=east,half=bottom,open=true]")
+    if gear:
+        for x, z, s in ((5, 1, "barrel[facing=up]"), (8, -1, "barrel[facing=up]"), (6, -1, "cobweb"),
+                        (9, 1, "cobweb"), (9, 0, "lantern[hanging=false]")):
+            b.set(x, 1, z, s)
+    b.fill(7, 1, 0, 7, 4, 0, f"{f.stripped_log}[axis=y]" if f.stripped_log else f.planks)
+    b.fill(7, 5, 0, 7, 12, 0, f.fence)                        # the mast
+    b.fill(1, 4, 0, 6, 4, 0, f.fence)                         # the boom
+    if raised:
+        for x in range(1, 7):
+            b.fill(x, 5, 0, x, int(8 + (6 - x) * 0.6), 0, sail)
+        for x in range(9, 13):
+            b.fill(x, 3 + (x < 12), 0, x, 4 + (12 - x) * 2, 0, sail)
+    else:
+        b.fill(2, 5, 0, 6, 5, 0, sail)                         # furled on the boom
+    return b
+
+
+def boat(b: Build, x: int, y: int, z: int, facing: str = "east", kind: str = "row", wood: str = "spruce",
+         paint: str = "spruce", sail: str = "white_wool", raised: bool = True, gear: bool = True) -> int:
+    """A boat afloat. (x, z): the middle of its stern; y: the top layer of the water; the bow points to `facing`.
+    kind "row": a rowing boat 6 long and 3 wide, low in the water; "sail": a one-masted fishing boat 13 long
+    (15 with the bowsprit), 5 wide, with a cuddy and a mast 12 high. wood: the hull; paint: the wood family
+    whose planks colour the gunwale (mangrove red, warped teal, cherry pink, bamboo yellow, birch pale);
+    sail: any wool or banner-free block, `raised=False` furls it. gear: barrels, nets and a lantern aboard.
+    Leave 2 blocks of water under a sailing boat (its keel) and keep the water below it."""
+    _check(facing, _TURNS, "facing")
+    _check(kind, BOATS, "kind")
+    part = _rowboat(wood, paint, gear) if kind == "row" else _sailboat(wood, paint, resolve(sail)(0, 0, 0), raised, gear)
+    from .transform import rotate_state
+    q = _TURNS[facing]
+    for (px, py, pz), state in part.blocks.items():
+        for _ in range(q):
+            px, pz = -pz, px
+        b.set(x + px, y + py, z + pz, rotate_state(state, q))
+    return len(part.blocks)

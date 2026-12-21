@@ -60,6 +60,9 @@ roof = Material([("dark_oak_planks", 4), ("spruce_planks", 1)])
 - **Footprints** with odd widths (7, 9, 11) give a centre line for doors and ridges.
 - **Towers:** height ≈ 3–5× the diameter; a fat short tower looks like a silo. Spires at least
   3× the radius, with flared eaves (`roofs.spire`).
+- **Round walls:** openings all round, not only at the four points of the compass: `shapes.around` gives wall cells
+  that face out at any angle. Furnish a round room with `interiors.furnish_round`, not by hand. Corners of a big
+  square building can be rounded with `shapes.rounded_box` (a keep, a modern block); keep the radius to 2–4.
 
 ## 4. Silhouette and roofs
 
