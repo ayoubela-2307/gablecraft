@@ -10,18 +10,20 @@ from .connect import is_full
 from .elements import DIRS, OPPOSITE
 from .families import family
 from .noise import hash01
+from .shapes import _disc
 
 ROOMS = ("living", "bedroom", "kitchen", "dining", "tavern", "library", "workshop", "storage", "bathroom")
 _TURN = {"north": "east", "east": "south", "south": "west", "west": "north"}
 
 
 class _Room:
-    def __init__(self, b, x0, z0, x1, z1, y, wood, accent, hearth, keep, seed):
+    def __init__(self, b, x0, z0, x1, z1, y, wood, accent, hearth, keep, seed, inside=None):
         self.b, self.y, self.seed, self.accent = b, y, seed, accent
         self.wood = family(wood)
         self.stone = family(hearth) if hearth else None
         self.x0, self.x1, self.z0, self.z1 = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
-        self.cells = [(x, z) for x in range(self.x0, self.x1 + 1) for z in range(self.z0, self.z1 + 1)]
+        self.cells = [(x, z) for x in range(self.x0, self.x1 + 1) for z in range(self.z0, self.z1 + 1)
+                      if inside is None or (x, z) in inside]
         self.free = {c for c in self.cells if self.air(c, 0) and self.air(c, 1) and not self.air(c, -1)}
         left, best = set(self.free), set()           # a turret or a chimney may cut a corner off: the room is the rest
         while left:
@@ -294,7 +296,26 @@ def furnish(b: Build, x0, z0, x1, z1, y, room: str = "living", wood: str = "spru
     and rugs; hearth: the stone family of the fireplace (None for a room without one); keep: (x, z) cells to leave free, such as those staircase() returns."""
     if room not in ROOMS:
         raise ValueError(f"unknown room {room!r} (use one of {', '.join(ROOMS)})")
-    r = _Room(b, x0, z0, x1, z1, y, wood, accent, hearth, keep, seed)
+    return _furnish(_Room(b, x0, z0, x1, z1, y, wood, accent, hearth, keep, seed), room, y)
+
+
+def furnish_round(b: Build, cx: int, cz: int, r: int, y, room: str = "living", wood: str = "spruce", accent: str = "red",
+                  hearth="brick", keep=(), seed: int = 0) -> int:
+    """furnish() for a round room: the inside of a tower or a mill built with
+    shapes.cylinder(b, cx, cz, ..., r, hollow=True). r is the radius given to that cylinder (the wall's), y the
+    first air layer above the floor. Furniture stands against the curved wall and faces the middle; a spiral
+    stair, a stair hole and the space in front of every door stay free."""
+    if room not in ROOMS:
+        raise ValueError(f"unknown room {room!r} (use one of {', '.join(ROOMS)})")
+    if r < 3:
+        raise ValueError("a round room needs a wall radius of 3 or more")
+    disc = set(_disc(cx, cz, r))                     # the same cells as the cylinder's, less its wall
+    inside = {(x, z) for x, z in disc if all((x + dx, z + dz) in disc for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+    xs, zs = [x for x, _ in inside], [z for _, z in inside]
+    return _furnish(_Room(b, min(xs), min(zs), max(xs), max(zs), y, wood, accent, hearth, keep, seed, inside), room, y)
+
+
+def _furnish(r, room, y) -> int:
     if not r.free:
         raise ValueError(f"no free floor at y={y}: y must be the first air layer above the floor")
     area, big = len(r.free), len(r.free) >= 40

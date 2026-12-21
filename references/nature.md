@@ -65,6 +65,10 @@ in view at once, dense behind the building, open in front.
 - **Waterfalls** (`nature.cascade`): never a sheet of water out of a flat wall, and never a block of rock put there to carry it. The mountain comes
   first: two or three cliffs of uneven height with ledges between them, under a higher crest; the stream springs in a cleft, runs on the ledges,
   falls on the cliffs, and lands among boulders.
+- **Rivers** (`nature.river`): one water level from end to end, deeper in the middle, a shore at water level with reeds,
+  banks that slope up; they wind (4 to 6 points), never run straight along an axis. Cross them with a footbridge, a ford
+  or a bridge, and give them a landing stage or a boat. End them inside the build or against other water. See the
+  [river](recipes/river.md) recipe.
 - **Ponds** (`nature.pond`): irregular bank of soil and a little sand, reeds in clumps on one side, lily pads in one corner,
   weeds below. No ring of sand all around. A willow, a bench or a jetty gives it a reason.
 - **Bushes** (`nature.bush`): two or three lobes, darker leaves below. At corners, beside doors, along fences.

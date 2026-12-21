@@ -231,3 +231,60 @@ def prism(b: Build, points_xz: Sequence, y0: int, y1: int, spec, hollow=False) -
         area = {(x, z) for x, z in area if any((x + dx, z + dz) not in area for dx, _, dz in _N4)}
     ylo, yhi = min(y0, y1), max(y0, y1)
     return _place(b, [(x, y, z) for y in range(ylo, yhi + 1) for x, z in area], spec)
+
+
+# --------------------------------------------------------------------------
+def _rounded_cells(x0: int, z0: int, x1: int, z1: int, r: float) -> Set[Tuple[int, int]]:
+    lim = (r + 0.5) ** 2
+    out = set()
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            ox = x0 + r if x < x0 + r else x1 - r if x > x1 - r else None
+            oz = z0 + r if z < z0 + r else z1 - r if z > z1 - r else None
+            if ox is None or oz is None or (x - ox) ** 2 + (z - oz) ** 2 <= lim:
+                out.add((x, z))
+    return out
+
+
+def rounded_box(b: Build, x0: int, z0: int, x1: int, z1: int, y0: int, y1: int, r: int, spec, hollow=False) -> int:
+    """A box x0..x1, z0..z1 from y0 to y1 with its four corners rounded to radius r (0: square corners):
+    a rounded keep, a modern block, a basin, a plaza. hollow=True: the walls only, closed all round."""
+    x0, x1, z0, z1 = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
+    if r < 0 or 2 * r > min(x1 - x0, z1 - z0):
+        raise ValueError(f"corner radius {r} does not fit a box {x1 - x0 + 1} x {z1 - z0 + 1}: at most half the shorter side")
+    cells = _rounded_cells(x0, z0, x1, z1, r)
+    if hollow:
+        cells = {(x, z) for x, z in cells if any((x + dx, z + dz) not in cells for dx, _, dz in _N4)}
+    ylo, yhi = min(y0, y1), max(y0, y1)
+    return _place(b, [(x, y, z) for y in range(ylo, yhi + 1) for x, z in cells], spec)
+
+
+_FACING = {"east": (1, 0), "south": (0, 1), "west": (-1, 0), "north": (0, -1)}
+
+
+def around(cx: float, cz: float, r: float, n: int = 8, start: float = 0.0) -> List[Tuple[int, int, str]]:
+    """n spots spread evenly round the wall of cylinder(cx, cz, ..., r, hollow=True): [(x, z, facing)],
+    each a wall cell with open air outside it towards `facing` and the room behind it. start: the angle of
+    the first one in degrees, 0 east, 90 south. For windows, doors, buttresses or lamps all round a tower."""
+    _check_radius(r)
+    disc = set(_disc(cx, cz, r))
+    wall = {(x, z) for x, z in disc if any((x + dx, z + dz) not in disc for dx, _, dz in _N4)}
+    room = disc - wall
+    out, used = [], set()
+    for k in range(n):
+        a = math.radians(start + 360.0 * k / n)
+        ux, uz = math.cos(a), math.sin(a)
+        if abs(ux) >= abs(uz) - 1e-9:
+            facing = "east" if ux > 0 else "west"
+        else:
+            facing = "south" if uz > 0 else "north"
+        dx, dz = _FACING[facing]
+        px, pz = cx + r * ux, cz + r * uz
+        spots = [(x, z) for x, z in wall if (x, z) not in used
+                 and (x + dx, z + dz) not in disc and (x - dx, z - dz) in room]
+        if not spots:
+            raise ValueError(f"no room for {n} spots round a wall of radius {r}")
+        x, z = min(spots, key=lambda c: ((c[0] - px) ** 2 + (c[1] - pz) ** 2, c))
+        used.add((x, z))
+        out.append((x, z, facing))
+    return out

@@ -309,6 +309,84 @@ def pond(b: Build, cx: int, cz: int, r: float, ground: Dict, depth: int = 2, see
     return count
 
 
+def _chaikin(points, turns: int = 3):
+    pts = [(float(x), float(z)) for x, z in points]
+    for _ in range(turns):
+        if len(pts) < 3:
+            break
+        out = [pts[0]]
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            out += [(0.75 * ax + 0.25 * bx, 0.75 * az + 0.25 * bz), (0.25 * ax + 0.75 * bx, 0.25 * az + 0.75 * bz)]
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def _to_line(px, pz, pts) -> float:
+    best = float("inf")
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        vx, vz = bx - ax, bz - az
+        t = max(0.0, min(1.0, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz or 1.0)))
+        best = min(best, math.hypot(px - ax - t * vx, pz - az - t * vz))
+    return best
+
+
+def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, seed: int = 0, decor: bool = True) -> set:
+    """A river along a smooth curve through points_xz, carved into the terrain: one water level for its whole
+    length (one block under the lowest ground beside it), deeper in the middle, banks that slope up from a
+    shore at water level, ends closed by the bank. Updates `ground` (the bed under water) and returns the wet
+    (x, z) cells. decor: reeds, lily pads, seagrass and pebbles. Call it right after terrain(); start and end
+    it inside the terrain, or at its edge where the build will meet other water."""
+    if width < 2:
+        raise ValueError("a river is at least 2 wide (use cascade for a stream)")
+    if len(points_xz) < 2:
+        raise ValueError("a river needs two points or more")
+    pts = _chaikin(points_xz)
+    half, reach = width / 2.0, width / 2.0 + 3.5
+    xs, zs = [x for x, _ in pts], [z for _, z in pts]
+    near = {}
+    for x in range(math.floor(min(xs) - reach), math.ceil(max(xs) + reach) + 1):
+        for z in range(math.floor(min(zs) - reach), math.ceil(max(zs) + reach) + 1):
+            if (x, z) in ground:
+                d = _to_line(x, z, pts)
+                if d <= reach:
+                    wob = (value_noise3(x, 5, z, 6.0, seed) - 0.5) * (0.9 if width >= 4 else 0.4)
+                    near[(x, z)] = (d, half + wob)
+    if not near:
+        return set()
+    sides = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    wet = {c for c, (d, h) in near.items() if d <= h and all((c[0] + dx, c[1] + dz) in ground for dx, dz in sides)}
+    level = min(ground[c] for c in near) - 1
+    bed = Material([("sand", 3), ("gravel", 2), ("clay", 1), ("dirt", 1)], scale=3.0, seed=seed)
+    shore_mat = Material([("sand", 2), ("gravel", 1), ("mud", 1), ("coarse_dirt", 1), ("grass_block", 2)], scale=2.5, seed=seed + 1)
+    for (x, z), (d, h) in near.items():
+        old = ground[(x, z)]
+        if (x, z) in wet:
+            t = d / max(h, 0.5)
+            bottom = level - max(1, int(round(depth * (1 - t * t))))
+            for yy in range(level + 1, old + 1):
+                b.blocks[(x, yy, z)] = "minecraft:air"
+            for yy in range(bottom + 1, level + 1):
+                b.blocks[(x, yy, z)] = "minecraft:water"
+            b.blocks[(x, bottom, z)] = bed(x, bottom, z)
+            if b.get(x, bottom - 1, z) == "minecraft:air":
+                b.blocks[(x, bottom - 1, z)] = "minecraft:dirt"
+            ground[(x, z)] = bottom
+        else:
+            top = max(level, min(old, level + int((d - h) * 1.2)))
+            for yy in range(top + 1, old + 1):
+                b.blocks[(x, yy, z)] = "minecraft:air"
+            if top < old or d - h < 1.6:
+                b.blocks[(x, top, z)] = shore_mat(x, top, z) if d - h < 2.2 else resolve("grass_block")(x, top, z)
+            if b.get(x, top - 1, z) == "minecraft:air":
+                b.blocks[(x, top - 1, z)] = "minecraft:dirt"
+            ground[(x, z)] = top
+    if decor:
+        shore = [c for c in near if c not in wet and any((c[0] + i, c[1] + j) in wet for i in (-1, 0, 1) for j in (-1, 0, 1))]
+        _pond_life(b, sorted(wet), shore, ground, level, seed)
+    return wet
+
+
 def _pond_life(b: Build, pond_cells, shore, ground: Dict, wl: int, seed: int) -> int:
     count = 0
     for x, z in pond_cells:

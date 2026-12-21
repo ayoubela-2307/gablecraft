@@ -99,6 +99,8 @@ paint.weather(b, "white_wool", pale)
 `shapes.torus(b, cx, cy, cz, R, r, spec)` — horizontal ring, major radius `R`, tube radius `r`.
 `shapes.arch(b, x0, z0, x1, z1, y, height, thickness, spec, depth=1)` — arch between two feet aligned on x or z, extruded `depth` towards +z (span along x) or +x (span along z).
 `shapes.prism(b, points_xz, y0, y1, spec, hollow=False)` — extruded polygon of `(x, z)` points, edges included.
+`shapes.rounded_box(b, x0, z0, x1, z1, y0, y1, r, spec, hollow=False)` — a box with its four corners rounded to radius `r` (at most half the shorter side): a rounded keep, a modern block, a basin; `hollow=True` gives walls closed all round.
+`shapes.around(cx, cz, r, n=8, start=0)` — `n` spots spread round the wall of `cylinder(..., r, hollow=True)`: `[(x, z, facing)]`, each a wall cell with air outside towards `facing`; `start` in degrees (0 east, 90 south). Windows, doors, buttresses or lamps all round a tower: `for x, z, f in shapes.around(0, 0, 5, 8): elements.window(b, x, y, z, f)`.
 
 ## Block families (`from mcbuild.families import family`)
 
@@ -158,6 +160,7 @@ L, T, U and courtyard buildings with roofs that meet: see the [wings](recipes/wi
 Call these last, once walls, floors, ceilings, doors and windows are in place.
 
 `interiors.furnish(b, x0, z0, x1, z1, y, room='living', wood='spruce', accent='red', hearth='brick', keep=(), seed=0)` — furnish the room between the walls `x0..x1, z0..z1`, `y` = first air layer. `room`: `living, bedroom, kitchen, dining, tavern, library, workshop, storage, bathroom`. Doors, stairs and windows stay usable and the whole floor stays walkable. `hearth`: stone family of the fireplace, or `None`. Split a big space (over about 60 cells) into zones with one call each, and look at it with `render.floors`: a room full of stairs and posts may stay half empty.
+`interiors.furnish_round(b, cx, cz, r, y, room='living', wood='spruce', accent='red', hearth='brick', keep=(), seed=0)` — `furnish` for the round room inside `shapes.cylinder(b, cx, cz, ..., r, hollow=True)`: `r` is the wall's radius, `y` the first air layer; furniture against the curved wall, facing the middle, stairs and doors kept free.
 `interiors.staircase(b, x, y, z, facing, rise, wood='spruce', railing=True)` — a straight flight climbing towards `facing`, `rise` steps, the last one level with the upper floor (floor blocks at `y + rise - 1`); opens and rails the floor above. Returns the cells to pass as `keep=` to `furnish` on both floors.
 
 ```python
@@ -195,6 +198,7 @@ How to use it all: [nature.md](nature.md).
 `nature.icicles(b, x, y, z, length, up=False, kind='icicle')` — one icicle (or `"pointed_dripstone"`, `"sulfur_spike"`) from `(x, y, z)` down, with the right shape at each level; stops at what is in its way.
 `nature.undergrowth(b, ground, density=0.25, flowers=('oxeye_daisy', 'cornflower', 'poppy'), seed=0, keep=())` — grass, ferns, flowers and low bushes in drifts, denser at the foot of walls. `keep`: `(x, z)` cells left bare. Call it last.
 `nature.path(b, points_xz, width, spec=None, ground=None, y=None)` — paving with its own `spec` and an exact width; without a `spec` on natural ground it is a `trail`.
+`nature.river(b, ground, points_xz, width=5, depth=2, seed=0, decor=True)` — a river along a smooth curve through the points, carved into the terrain at one water level, deeper in the middle, sloping banks, closed ends, reeds and lily pads; updates `ground` (the bed under water) and returns the wet `(x, z)` cells. Call it right after `terrain`. See the [river](recipes/river.md) recipe.
 `nature.pond(b, cx, cz, r, ground, depth=2, seed=0, decor=True)` — carves and fills a pond with a living bank; updates `ground`.
 
 ## Outdoor props (`from mcbuild import props`)
@@ -212,6 +216,7 @@ How to use it all: [nature.md](nature.md).
 `props.fence_line(b, points_xz, ground, wood='spruce', posts=5, worn=0.08, gates=(), seed=0)` — follows the ground.
 `props.campfire_ring(b, x, y, z, wood='spruce', seed=0)`
 `props.scarecrow(b, x, y, z, facing='south')`
+`props.boat(b, x, y, z, facing='east', kind='row', wood='spruce', paint='spruce', sail='white_wool', raised=True, gear=True)` — a boat afloat: `(x, z)` the middle of its stern, `y` the top layer of the water, the bow towards `facing`. `kind="row"`: 6 long, 3 wide; `"sail"`: 13 long (15 with the bowsprit), 5 wide, a mast 12 high, a keel one block under the water. `paint`: the wood family of the gunwale (`mangrove` red, `warped` teal, `cherry` pink, `bamboo` yellow). Leave a free block between hulls, piles and quays.
 
 ## Composition (`from mcbuild import compose`)
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (2026-12-21)
+
+- **Three new recipes:** a river (one water level, banks, footbridge, ford, landing stage with a boat), a harbour (quay, jetty on
+  piles, breakwater, boats) and a town street (road, pavements, crossing, terraced houses with shops, rooms and stairs inside).
+- **Round shapes:** `shapes.rounded_box` (boxes with rounded corners), `shapes.around` (windows or doors spread all round a round
+  wall, each facing out), `interiors.furnish_round` (furniture in a round room, along the curved wall).
+- **Water and boats:** `nature.river` carves a river that keeps one level and never spills; `props.boat` puts a rowing boat or a
+  sailing boat afloat, its bow where you want.
+- **Fix:** `props.crates` no longer puts a lantern on a chest, where it would drop.
+
 ## 0.8.5 (2026-12-15)
 
 - **Shared recipes:** when a user liked a build that no recipe covered, Claude offers to share it. `mcbuild share` turns the script into

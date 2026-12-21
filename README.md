@@ -146,8 +146,8 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, eight styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen) and five tested recipes (house,
-tower, castle, bridge, giant tree).
+checklist, eight styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen) and nine tested recipes (house,
+house with wings, tower, castle, bridge, giant tree, river, harbour, town street).
 
 ## Contributing
 
