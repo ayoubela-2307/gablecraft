@@ -211,6 +211,9 @@ How to use it all: [nature.md](nature.md).
 `land.mountain(b, ground, area, height=None, seed=0, rock=None, snow=None)` — a mountain with ridges and valleys worn by the rain, that lead down to the limits of the area, rivers and houses. `snow`: `True`, `False` or the y where it begins.
 `land.island(b, ground, area, height=None, seed=0, rock=None, snow=None)` — an island in open water, with beaches, rocky capes and shallows; `height` is above the water.
 `land.sea(b, area, y=62, depth=12, seed=0)` — open water with its bed, to start a scene of islands; returns the ground.
+`land.canyon(b, ground, area, depth=None, width=None, path=None, water=False, seed=0, rock=None)` — a winding gorge with walls in steps, level beds of rock and a floor to walk on. `path`: its middle line; `water=True`: a stream.
+`land.cave(b, ground, area, size=None, lush=False, lit=True, seed=0)` — a cave you walk into, with a hall and side chambers; the land above does not move. `lit`: glow lichen where monsters could appear.
+`land.arch(b, ground, area, height=None, seed=0, rock=None)` — a natural arch of rock along the length of the area, on land or in the water.
 `land.dig(b, ground, area, depth=4, water=False, seed=0, rock=None)` — a hollow; the river beside comes in at its level; `water=True` makes a lake.
 `land.flatten(b, ground, area, y=None, seed=0, rock=None)` — a level place; the slope around it is taken inside the area.
 `land.cliff(b, ground, area, height=None, facing=None, seed=0, rock=None)` — a rock face with ledges looking at `facing`; both are found from the slope when left out.
