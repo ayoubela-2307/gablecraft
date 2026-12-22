@@ -7,7 +7,7 @@ from .families import family
 from .material import Material, resolve
 from .noise import fbm2, hash01, value_noise3
 from .shapes import line_cells
-from .trees import KINDS, tree  # noqa: F401
+from .trees import KINDS, _whole_plants, tree  # noqa: F401
 
 LEAF_KINDS = ("oak", "birch", "spruce", "dark_oak", "pale_oak", "cherry", "jungle", "acacia", "mangrove", "azalea",
               "flowering_azalea", "orange_poplar", "yellow_poplar", "red_poplar")
@@ -118,7 +118,7 @@ def rock(b: Build, cx: float, cy: float, cz: float, size: float, seed: int = 0, 
         n = (math.cos(a) * math.cos(tilt), math.sin(tilt), math.sin(a) * math.cos(tilt))
         faces.append((n, rng.between(0.62, 0.95)))
     fn = resolve(palette) if palette is not None else _default_rock(seed, cy, ry)
-    count = 0
+    cells = []
     for x in range(math.floor(cx - rx - 1), math.ceil(cx + rx + 1) + 1):
         for y in range(math.floor(cy - ry - 1), math.ceil(cy + ry + 1) + 1):
             for z in range(math.floor(cz - rz - 1), math.ceil(cz + rz + 1) + 1):
@@ -126,8 +126,9 @@ def rock(b: Build, cx: float, cy: float, cz: float, size: float, seed: int = 0, 
                 rough = (value_noise3(x, y, z, 2.0, seed) - 0.5) * 0.3
                 if u * u + v * v + w * w <= 1 + rough and all(n[0] * u + n[1] * v + n[2] * w <= d + rough * 0.6 for n, d in faces):
                     b.blocks[(x, y, z)] = fn(x, y, z)
-                    count += 1
-    return count
+                    cells.append((x, y, z))
+    _whole_plants(b, cells)
+    return len(cells)
 
 
 def boulders(b: Build, x: int, z: int, ground: Dict, size: float = 2.0, n: int = 3, seed: int = 0, palette=None) -> int:
@@ -174,6 +175,7 @@ def stump(b: Build, x: int, y: int, z: int, kind: str = "oak", height: int = 1, 
                 b.set(x + dx, y + 1, z + dz, "moss_carpet")
     if hash01(x, 3, z, seed) < 0.35:
         b.set(x, y + height, z, ("brown_mushroom", "red_mushroom", "moss_carpet")[int(hash01(x, 4, z, seed) * 3)])
+    _whole_plants(b, [(x, y + k, z) for k in range(height + 1) if not _is_air(b, x, y + k, z)])
     return count
 
 
@@ -215,6 +217,7 @@ def fallen_log(b: Build, x: int, y: int, z: int, kind: str = "oak", length: Opti
             if hash01(*q, seed + 2) < 0.3 and _is_air(b, *q) and b.get(q[0], y - 1, q[2]).partition("[")[0][10:] in _SOIL:
                 b.set(*q, "fern" if hash01(*q, seed + 3) < 0.6 else "short_grass")
                 count += 1
+    _whole_plants(b, cells)
     return count
 
 

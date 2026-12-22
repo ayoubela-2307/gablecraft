@@ -116,6 +116,48 @@ class Trees(unittest.TestCase):
                 trees.tree(Build(), 0, 0, 0, **kw)
 
 
+class TallPlants(unittest.TestCase):
+    """What takes the place of one half of a two-block plant takes the other half away too."""
+    def meadow(self, plant="tall_grass", r=9):
+        b, ground = plot(r)
+        for x, z in ground:
+            b.set(x, 1, z, f"{plant}[half=lower]")
+            b.set(x, 2, z, f"{plant}[half=upper]")
+        return b, ground
+
+    def whole(self, b, plant="tall_grass"):
+        halves = {p: "upper" in s for p, s in b if plant in s}
+        for (x, y, z), upper in halves.items():
+            self.assertEqual(halves.get((x, y - 1 if upper else y + 1, z)), not upper, (x, y, z))
+        self.assertGreater(len(halves), 100)
+
+    def test_a_tree(self):
+        for kind, size, plant in (("oak", "large", "tall_grass"), ("birch", "small", "large_fern"), ("spruce", "medium", "rose_bush"), ("willow", "large", "tall_grass")):
+            with self.subTest(kind=kind):
+                b, _ = self.meadow(plant)
+                trees.tree(b, 0, 1, 0, kind, size=size, seed=2)
+                self.whole(b, plant)
+
+    def test_a_wood_on_a_meadow(self):
+        b, ground = self.meadow(r=20)
+        self.assertGreater(len(nature.woods(b, ground, density=0.5, clearings=0, seed=3)), 5)
+        self.whole(b)
+
+    def test_a_stump_a_fallen_trunk_and_a_rock(self):
+        for name, put in (("stump", lambda b, g: nature.stump(b, 0, 1, 0, height=1, seed=4)), ("trunk", lambda b, g: nature.fallen_log(b, -4, 1, 0, "oak", 6, seed=1)),
+                          ("rock", lambda b, g: nature.rock(b, 0, 1, 0, 2.5, seed=2)), ("boulders", lambda b, g: nature.boulders(b, 0, 0, g, 2.0, 4, seed=1))):
+            with self.subTest(name):
+                b, ground = self.meadow()
+                self.assertTrue(put(b, ground))
+                self.whole(b)
+
+    def test_a_door_is_no_plant(self):
+        b, _ = plot(9)
+        b.set(1, 1, 0, "oak_door[half=lower]")
+        trees.tree(b, 0, 1, 0, "oak", size="large", seed=2)
+        self.assertIn("oak_door", b.get(1, 1, 0))
+
+
 class Woods(unittest.TestCase):
     def test_spacing_kinds_and_clear_places(self):
         b, ground = plot(30, 2)
