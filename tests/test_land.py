@@ -137,6 +137,7 @@ OPS = {
     "lake": lambda b, g, a: land.dig(b, g, a, 5, water=True),
     "flatten": lambda b, g, a: land.flatten(b, g, a),
     "cliff": lambda b, g, a: land.cliff(b, g, a, 9, facing="south"),
+    "mountain": lambda b, g, a: land.mountain(b, g, a, 18),
 }
 
 
@@ -147,14 +148,16 @@ def rough(x, z):
 class Everywhere(Land):
     """The same promises for every tool."""
 
-    def each(self, make, flat=False):
+    def each(self, make, flat=False, but=()):
         for name, op in OPS.items():
+            if name in but:
+                continue
             with self.subTest(name):
                 b = make()
                 was, ground = b.copy(), land.read(b)
                 before = dict(ground)
                 changed = op(b, ground, AREA)
-                if not flat or name in ("hill", "dig", "lake", "cliff"):
+                if not flat or name in ("hill", "dig", "lake", "cliff", "mountain"):
                     self.assertTrue(changed)
                 yield name, was, b, before, ground, changed
 
@@ -175,7 +178,7 @@ class Everywhere(Land):
     def test_the_edge_of_the_file_stays(self):
         """It has to meet the world around it once pasted."""
         everything = [(x, z) for x in range(N) for z in range(N)]
-        for name in ("hill", "dig", "smooth", "cliff", "flatten"):
+        for name in ("hill", "dig", "smooth", "cliff", "flatten", "mountain"):
             b = world(rough)
             ground = land.read(b)
             before = dict(ground)
@@ -193,7 +196,7 @@ class Everywhere(Land):
                     for y in range(rough(x, z) + 1, 14):
                         b.set(x, y, z, "cobblestone")
             return b
-        for name, was, b, before, ground, changed in self.each(make):
+        for name, was, b, before, ground, changed in self.each(make, but=("mountain",)):      # see Mountain: it needs more room
             for p in set(was.blocks) | set(b.blocks):
                 if 18 <= p[0] <= 30 and 18 <= p[2] <= 29:
                     self.assertEqual(was.get(*p), b.get(*p), (name, p))
@@ -206,7 +209,7 @@ class Everywhere(Land):
             b.fill(21, 7, 21, 26, 10, 26, AIR)
             b.set(23, 7, 23, "chest")
             return b
-        for name, was, b, before, ground, changed in self.each(make, flat=True):
+        for name, was, b, before, ground, changed in self.each(make, flat=True, but=("mountain",)):
             for p, s in was:
                 if "stone_bricks" in s or "chest" in s:
                     self.assertEqual(b.get(*p), s, (name, p))
@@ -224,7 +227,7 @@ class Everywhere(Land):
                 if "poppy" in s:
                     self.assertEqual(y, ground[(x, z)] + 1, name)
             left = sum("poppy" in s for _, s in b)
-            self.assertGreater(left, 0 if name in ("lake", "cliff") else 40, name)
+            self.assertGreater(left, 0 if name in ("lake", "cliff", "mountain") else 40, name)
 
     def test_trees_move_whole_or_go_whole(self):
         def make():
@@ -460,6 +463,251 @@ class Cliff(Land):
         b = world()
         with self.assertRaisesRegex(ValueError, "facing"):
             land.cliff(b, land.read(b), AREA, 8)
+
+
+class Mountain(Land):
+    SIZE = 72
+    PLACE = ((4, 4), (67, 67))
+
+    def rise(self, height=34, make=None, **how):
+        b = make() if make else world(lambda x, z: 12, self.SIZE)
+        ground = land.read(b)
+        before = dict(ground)
+        changed = land.mountain(b, ground, self.PLACE, height, **how)
+        return b, before, ground, changed
+
+    def test_it_is_as_high_as_asked_and_joins_the_land(self):
+        b, before, ground, changed = self.rise()
+        self.sound(b, ground, before)
+        self.assertLessEqual(abs(max(ground.values()) - 12 - 34), 2)
+        top = max(ground, key=ground.get)
+        self.assertTrue(18 < top[0] < 54 and 18 < top[1] < 54, top)
+        inside = land.columns(self.PLACE)
+        self.assertTrue(changed <= inside)
+        seam = [abs(ground[c] - ground[(c[0] + i, c[1] + j)]) for c in inside for i, j in SIDE if (c[0] + i, c[1] + j) not in inside]
+        self.assertLessEqual(max(seam), 1)
+
+    def test_valleys_lead_the_rain_down(self):
+        """No closed hollow: from the limits you reach every place without going down."""
+        for seed in (1, 2):
+            b, before, ground, changed = self.rise(seed=seed)
+            seen = {c for c in ground if c not in changed}
+            todo = list(seen)
+            while todo:
+                x, z = todo.pop()
+                for i, j in SIDE:
+                    c = (x + i, z + j)
+                    if c in ground and c not in seen and ground[c] >= ground[(x, z)]:
+                        seen.add(c)
+                        todo.append(c)
+            self.assertGreater(len(seen), .985 * len(ground), seed)
+
+    def test_ridges_and_valleys(self):
+        """Walking around the summit you go up and down, over several ridges."""
+        for seed in (1, 2, 3):
+            b, before, ground, changed = self.rise(seed=seed)
+            sx, sz = max(ground, key=ground.get)
+            around = [ground[(int(sx + 13 * math.cos(a / 60 * math.pi)), int(sz + 13 * math.sin(a / 60 * math.pi)))] for a in range(120)]
+            self.assertGreater(max(around) - min(around), 9, seed)
+            turns, last, way = 0, around[0], 0
+            for h in around:
+                if abs(h - last) >= 3:
+                    turns += way * (h - last) < 0
+                    way, last = (1 if h > last else -1), h
+                elif way * (h - last) > 0:
+                    last = h
+            self.assertGreaterEqual(turns, 5, seed)
+
+    def test_grass_below_rock_on_the_faces_snow_above(self):
+        b, before, ground, changed = self.rise(40)
+        seen = {"low": [], "high": []}
+        for c in changed:
+            seen["low" if ground[c] < 12 + 8 else "high" if ground[c] > 12 + 32 else "middle"] = seen.get(
+                "low" if ground[c] < 20 else "high" if ground[c] > 44 else "middle", []) + [kind(b, c[0], ground[c], c[1])]
+        self.assertGreater(seen["low"].count("grass_block"), .6 * len(seen["low"]))
+        self.assertNotIn("snow_block", seen["low"])
+        self.assertNotIn("grass_block", seen["high"])
+        self.assertGreater(seen["high"].count("snow_block"), .3 * len(seen["high"]))
+        self.assertGreater(sum(n in land.ROCK for n in seen["middle"]), .2 * len(seen["middle"]))
+        for (x, y, z), s in b:                                               # grass under snow is white in the game
+            if "grass_block" in s:
+                self.assertEqual("snowy=true" in s, kind(b, x, y + 1, z) == "snow", (x, y, z))
+
+    def test_snow_is_a_choice(self):
+        white = lambda b: [p[1] for p, s in b if "snow" in s.partition("[")[0]]
+        self.assertFalse(white(self.rise(40, snow=False)[0]))
+        self.assertGreater(min(white(self.rise(40, snow=30)[0])), 22)
+        self.assertTrue(white(self.rise(16, snow=True)[0]))
+        self.assertFalse(white(self.rise(14)[0]))                            # too low for snow by itself
+        sand = lambda: world(lambda x, z: 12, self.SIZE, "sand", "sand", "sandstone")
+        self.assertFalse(white(self.rise(40, sand)[0]))
+
+    def test_a_village_stays_in_its_valley(self):
+        def make():
+            b = world(lambda x, z: 12, self.SIZE)
+            house(b, 34, 12, 34)
+            b.fill(12, 4, 40, 19, 9, 47, "stone_bricks")                      # and a cellar under the grass
+            b.fill(13, 5, 41, 18, 8, 46, AIR)
+            b.set(15, 5, 43, "chest")
+            return b
+        for seed in (0, 1, 2):
+            was = make()
+            b, before, ground, changed = self.rise(make=make, seed=seed)
+            self.sound(b, ground, before)
+            self.assertGreater(max(ground.values()), 30)
+            for p in set(was.blocks) | set(b.blocks):
+                if 32 <= p[0] <= 44 and 32 <= p[2] <= 43:                    # the house and two blocks around
+                    self.assertEqual(was.get(*p), b.get(*p), p)
+            for p, s in was:
+                if "stone_bricks" in s or "chest" in s:
+                    self.assertEqual(b.get(*p), s, p)
+            self.assertGreaterEqual(min(ground[(x, z)] for x in range(12, 20) for z in range(40, 48)), 10)
+
+    def test_it_needs_room(self):
+        b = world()
+        with self.assertRaisesRegex(ValueError, "room"):
+            land.mountain(b, land.read(b), ((10, 10), (18, 40)))
+        with_house = world()
+        house(with_house, 20, 12, 20)
+        untouched = dict(with_house.blocks)
+        with self.assertRaisesRegex(ValueError, "room"):
+            land.mountain(with_house, land.read(with_house), AREA)
+        self.assertEqual(with_house.blocks, untouched)
+        with self.assertRaises(ValueError):
+            land.mountain(b, land.read(b), AREA, 0)
+        ground = land.read(b)
+        land.mountain(b, ground, AREA)                                       # its own height: what the place allows
+        self.assertTrue(8 <= max(ground.values()) - 12 <= 24)
+
+
+def sea(size=64, bed=5, level=14):
+    b = world(lambda x, z: bed, size, "gravel", "stone")
+    for x in range(size):
+        for z in range(size):
+            for y in range(bed + 1, level + 1):
+                b.set(x, y, z, "water")
+    return b
+
+
+class Island(Land):
+    PLACE = ((6, 6), (57, 57))
+
+    def emerge(self, height=12, make=sea, **how):
+        b = make()
+        ground = land.read(b)
+        before = dict(ground)
+        changed = land.island(b, ground, self.PLACE, height, **how)
+        return b, before, ground, changed
+
+    def test_it_stands_out_of_the_sea(self):
+        for height in (5, 12, 26):
+            for seed in (1, 2):
+                b, before, ground, changed = self.emerge(height, seed=seed)
+                self.sound(b, ground, before)
+                dry = [c for c in ground if c not in ground.water]
+                self.assertGreater(len(dry), 500)
+                self.assertLessEqual(abs(max(ground.values()) - 14 - height), 2)
+                self.assertTrue(set(dry) <= changed <= land.columns(self.PLACE))
+                self.assertTrue(all(8 <= x <= 55 and 8 <= z <= 55 for x, z in dry))     # water all around
+                self.assertEqual(set(ground.water.values()), {14})
+
+    def shore(self, ground):
+        return [c for c in ground if c not in ground.water and any((c[0] + i, c[1] + j) in ground.water for i, j in SIDE)]
+
+    def test_beaches_and_rocky_coasts(self):
+        low = high = 0
+        for seed in (1, 2, 3):
+            b, before, ground, changed = self.emerge(16, seed=seed)
+            for c in self.shore(ground):
+                if ground[c] <= 15:
+                    low += kind(b, c[0], ground[c], c[1]) == "sand"
+                elif ground[c] >= 17:
+                    high += 1
+        self.assertGreater(low, 120)
+        self.assertGreater(high, 25)
+
+    def test_green_inside_and_shallow_water_around(self):
+        b, before, ground, changed = self.emerge(12)
+        dry = [c for c in ground if c not in ground.water]
+        self.assertGreater(sum(kind(b, x, ground[(x, z)], z) == "grass_block" for x, z in dry), .4 * len(dry))
+        shallow = [c for c in changed if c in ground.water and ground[c] >= 11]
+        self.assertGreater(len(shallow), 100)
+        self.assertTrue({kind(b, x, ground[(x, z)], z) for x, z in shallow} & {"sand"})
+        self.assertFalse({kind(b, x, y, z) for (x, z), y in ground.items() if (x, z) in ground.water} & {"grass_block", "dirt_path"})
+
+    def test_sea_plants_are_cut_to_the_water_left(self):
+        def make():
+            b = sea()
+            for x in range(8, 56, 3):
+                for z in range(8, 56, 3):
+                    for y in range(6, 12):
+                        b.set(x, y, z, "kelp_plant")
+                    b.set(x, 12, z, "kelp[age=20]")
+                    b.set(x + 1, 6, z, "tall_seagrass[half=lower]")
+                    b.set(x + 1, 7, z, "tall_seagrass[half=upper]")
+            return b
+        b, before, ground, changed = self.emerge(make=make)
+        self.sound(b, ground, before)
+        left = 0
+        for (x, y, z), s in b:
+            above = kind(b, x, y + 1, z)
+            if s.endswith("kelp_plant"):
+                left += 1
+                self.assertIn(above, ("kelp", "kelp_plant"))
+            elif "half=lower" in s:
+                self.assertEqual(above, "tall_seagrass")
+            if "kelp" in s or "seagrass" in s:
+                self.assertLessEqual(y, 14)
+        self.assertGreater(left, 100)
+
+    def test_a_river_keeps_running_on_both_sides(self):
+        b = sea(48, 9, 14)
+        for x in range(48):
+            for z in range(48):
+                if x < 12 or x > 35:
+                    for y in range(10, 15):
+                        b.set(x, y, z, "dirt" if y < 14 else "grass_block")
+        ground = land.read(b)
+        before = dict(ground)
+        land.island(b, ground, ((8, 8), (40, 40)), 4)
+        self.sound(b, ground, before)
+        for z in range(48):
+            self.assertIn((12, z), ground.water)
+            self.assertIn((35, z), ground.water)
+        self.assertNotIn((24, 24), ground.water)
+
+    def test_it_needs_water(self):
+        b = world()
+        with self.assertRaisesRegex(ValueError, "water"):
+            land.island(b, land.read(b), AREA)
+
+    def test_small_waters_make_an_island_or_say_no(self):
+        made = 0
+        for size in range(9, 24):
+            for seed in range(3):
+                b = sea(size + 4)
+                ground = land.read(b)
+                try:
+                    land.island(b, ground, ((2, 2), (size + 1, size + 1)), 4, seed)
+                except ValueError as e:
+                    self.assertIn("water", str(e))
+                    continue
+                made += 1
+                self.sound(b, ground)
+                self.assertTrue([c for c in ground if c not in ground.water])
+        self.assertGreater(made, 12)
+
+    def test_an_empty_sea_to_start_from(self):
+        b = Build("isles")
+        ground = land.sea(b, ((0, 0), (63, 63)), 62, 12, seed=4)
+        self.assertEqual(dict(ground), dict(land.read(b)))
+        self.assertEqual(ground.water, {(x, z): 62 for x in range(64) for z in range(64)})
+        self.assertTrue(8 <= 62 - max(ground.values()) and 62 - min(ground.values()) <= 16)
+        land.island(b, ground, self.PLACE, 12)
+        self.sound(b, ground)
+
+    def test_same_seed_same_island(self):
+        self.assertEqual(self.emerge(seed=3)[0].blocks, self.emerge(seed=3)[0].blocks)
 
 
 class Mending(unittest.TestCase):

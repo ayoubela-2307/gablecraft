@@ -1,7 +1,7 @@
 # Terraforming: changing land that is already there
 
-For land the user already has: a piece of their world saved as a schematic, or a finished scene. To make new ground
-under a new build, use `nature.terrain` ([nature.md](nature.md)).
+For land the user already has: a piece of their world saved as a schematic, or a finished scene. Also for mountains and
+islands in a new scene. To make simple new ground under a new build, use `nature.terrain` ([nature.md](nature.md)).
 
 `land` reads the ground, changes its shape inside an area, and joins the result to what is around. You choose the
 place, the tool and the size; it takes care of the rest:
@@ -26,6 +26,10 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 | The user says | Call |
 |---|---|
 | "a hill here", "raise this" | `land.hill(b, ground, area, 8)` |
+| "a mountain", "mountains behind the house" | `land.mountain(b, ground, area, 40)`; a long area makes a range |
+| "with snow", "no snow" | `snow=True`, `snow=False`, or `snow=95` for the y where it begins |
+| "an island", "islands" | `land.island(b, ground, area, 12)`: the area is a piece of open water |
+| "an island from nothing", "an archipelago" | `ground = land.sea(b, ((0, 0), (149, 149)))`, then an `island` or several |
 | "a hollow", "dig here" | `land.dig(b, ground, area, 4)` |
 | "widen the river", "a bay" | `land.dig(b, ground, area, 5)` with an area that reaches the water: it comes in at its own level |
 | "a lake", "a pond here" | `land.dig(b, ground, area, 5, water=True)` |
@@ -43,6 +47,14 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 
 - **A hill needs room:** an area 4 to 5 times as wide as the hill is high gives grass slopes, 3 times gives steep ones,
   less turns to rock. If the user selected a small place and wants a tall hill, take a wider area and say so.
+- **A mountain** wants an area 2.5 to 3 times as wide as it is high (100 × 100 for 40). It needs 20 × 20 free at least.
+  Without `height` it takes what the area allows. More height in the same place gives sheer walls and needles.
+  Rivers and houses inside the area stay, and the valleys come down to them: a village at the foot of the peaks is one
+  call, with the village inside the area.
+- **An island** is smaller than its area: water stays open all around. Give 60 × 60 for an island of about 45.
+  `height` 3 to 6 is a sandbank with grass, 10 to 16 a green island with rocky capes, 25 and more a mountain in the sea.
+  The bed of the sea has to be in the file. In a river it leaves a channel on both sides.
+- **Vary the sizes:** one large island and two or three small ones, not in a row; a main peak with a lower one beside it.
 - **The slopes are inside the area.** The heart of the area gets the full change and its limits get none. For a level place
   of 20 × 20, give 32 × 32 (`grow=6`), and tell the user that the ground is joined 6 blocks around.
 - **A cliff** needs an area 2 to 3 times as deep as it is high: the foot, the face, then the top that joins the land behind.
@@ -73,7 +85,7 @@ print(s.push("a cliff here"))                   # after you have looked at the p
 
 ## Making it natural
 
-1. **Big shapes first, then small ones:** hills and cliffs, then `dig`, then a last `smooth(..., amount=0.5)` over places
+1. **Big shapes first, then small ones:** mountains and islands, hills and cliffs, then `dig`, then a last `smooth(..., amount=0.5)` over places
    where two changes meet. Read the ground again (`land.read`) after anything built by hand or by `nature`.
 2. **Two or three changes of different sizes** look better than one: a hill of 9 with a shoulder of 4 beside it,
    overlapping. A single round hill in a plain looks placed there.
@@ -81,12 +93,17 @@ print(s.push("a cliff here"))                   # after you have looked at the p
    grass as the rest. Look at the density around first.
 4. **Do not plant trees, add rocks or lay paths nobody asked for.** Offer them in one line instead. Land the user knows
    well is not an empty plot.
+   New land is another matter: an island or a mountain made from nothing is a bare build. Dress it as one, with
+   `nature.woods` on the low gentle parts, `nature.undergrowth`, a few `nature.boulders` near the beach, and leave the
+   beaches, the crests and the snow empty.
 5. Say what went: compare `len(ground.trees)` before and after, and tell the user if a tree was lost.
 
 ## Common mistakes
 
 - An area drawn right against the house: the 2 blocks around it do not move, so a high hill there ends in a steep bank.
   Leave 6 blocks or more.
+- `nature.terrain` with a large `amplitude` for mountains: it makes round bumps. Lay flat land with it, then call
+  `land.read` and `land.mountain`.
 - Asking for 20 blocks of height in a small selection: it makes a rock tower, not a hill.
 - Using `nature.terrain` or `Build.fill` on existing land: everything there is lost, and the seams show.
 - Calling `land.read` before placing the house, then changing the land with that old `ground`: read it again after building.

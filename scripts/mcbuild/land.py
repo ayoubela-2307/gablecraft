@@ -1,5 +1,5 @@
-"""Changing land that is already there (a world the user copied, a finished scene): hills, cliffs, hollows, lakes,
-gentle slopes, level places. Every change joins the land around it and leaves buildings and rivers alone.
+"""Changing land that is already there (a world the user copied, a finished scene): hills, mountains, cliffs, hollows,
+lakes, islands, gentle slopes, level places. Every change joins the land around it and leaves buildings and rivers alone.
 
     ground = land.read(b)
     changed = land.hill(b, ground, area, 8)
@@ -10,7 +10,7 @@ import math
 from collections import Counter
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
-from . import physics
+from . import erosion, physics
 from .build import Build
 from .blockstate import AIR
 from .material import Material, resolve
@@ -323,7 +323,7 @@ def _tidy(ground: Ground, new: Dict[Cell, int]) -> Dict[Cell, int]:
                 new[c] = max(ground[n] - gap, min(ground[n] + gap, new[c]))
     for _ in range(2):
         for c in sorted(new):
-            if c in ground.water:                    # a pool of one block is no hole
+            if new[c] < ground.water.get(c, -10 ** 6):               # a pool of one block is no hole
                 continue
             beside = [at((c[0] + i, c[1] + j)) for i, j in N4]
             if new[c] > max(beside):
@@ -341,10 +341,11 @@ class _Look(NamedTuple):
     rock: str
 
 
-def _look(b: Build, ground: Ground, free: Set[Cell]) -> _Look:
-    """What the land is made of here: its surface, the layers under it, the rock below."""
-    x0, x1 = min(c[0] for c in free) - 4, max(c[0] for c in free) + 4
-    z0, z1 = min(c[1] for c in free) - 4, max(c[1] for c in free) + 4
+def _look(b: Build, ground: Ground, free: Set[Cell], reach: int = 4, green: bool = False) -> _Look:
+    """What the land is made of here: its surface, the layers under it, the rock below. green: soil when there is
+    some, although most of the land around is a beach."""
+    x0, x1 = min(c[0] for c in free) - reach, max(c[0] for c in free) + reach
+    z0, z1 = min(c[1] for c in free) - reach, max(c[1] for c in free) + reach
     tops, unders, rocks = Counter(), Counter(), Counter()
     for (x, z), y in ground.items():
         if not (x0 <= x <= x1 and z0 <= z <= z1) or (x, z) in ground.water or (x, z) in ground.built:
@@ -358,6 +359,8 @@ def _look(b: Build, ground: Ground, free: Set[Cell]) -> _Look:
     for s, n in tops.items():
         families[_family(s)] += n
     main = families.most_common(1)[0][0] if families else "soil"
+    if green and families["soil"] > .15 * sum(families.values()):
+        main = "soil"
     top = next((s for s, _ in tops.most_common() if _family(s) == main), "minecraft:grass_block[snowy=false]")
     under = next((s for s, _ in unders.most_common() if _family(s) == main and "grass_block" not in s), None)
     sandy = {"minecraft:sand": "minecraft:sandstone", "minecraft:red_sand": "minecraft:red_sandstone"}
@@ -379,10 +382,19 @@ def _rock_face(look: _Look, rock, seed: int):
     return fn
 
 
+class _Coat(NamedTuple):
+    """What a column is made of, when it is not what the place is made of."""
+    top: str
+    under: Optional[str] = None                      # None: rock
+    bare: bool = False                               # nothing grows on it
+    over: Optional[str] = None                       # a layer of snow
+
+
 def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Dict[Cell, float], seed: int, rock=None, bare=(),
-             flood: bool = False, lake: Optional[int] = None) -> Set[Cell]:
+             flood: bool = False, lake: Optional[int] = None, look: Optional[_Look] = None, paint=None) -> Set[Cell]:
     """Give the columns their new heights: surface and layers, rock where it is steep, water where it comes in,
-    plants and trees moved with the ground. Returns the columns that changed."""
+    plants and trees moved with the ground. Returns the columns that changed.
+    paint: from {column: new height}, the _Coat of those that get one."""
     old = {c: ground[c] for c in free}
     new = _tidy(ground, {c: int(math.floor(v + .5)) for c, v in new.items()})
     for c in new:
@@ -392,11 +404,16 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
     new = {c: v for c, v in new.items() if v != old[c] or c in wet}
     if not new:
         return set()
-    look, blocks = _look(b, ground, free), b.blocks
+    look, blocks = look or _look(b, ground, free), b.blocks
     face = _rock_face(look, rock, seed)
     bed = resolve(look.top)
     if _family(look.top) == "soil":
         bed = Material([("sand", 4), ("gravel", 3), ("dirt", 2), ("clay", 1)], scale=5, seed=seed, grain=.12)
+
+    coats = paint(new) if paint else {}
+    for c, y in new.items():
+        if ground.water.get(c, y + 1) <= y:          # it comes out of the water
+            del ground.water[c]
 
     def clear(p, state=AIR):
         if p in blocks or state != AIR:
@@ -424,14 +441,17 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
         own = abs(y - o) <= 2 or _family(top) == _family(look.top)
         under = below if own and _kind(below) == EARTH and _family(below) == _family(top) and "grass_block" not in below else \
             look.under if _family(top) != "rock" or not own else look.rock
-        if not own:
+        coat = coats.get((x, z))
+        if coat:
+            top, under = coat.top or face(x, y, z), coat.under
+        elif not own:
             top = look.top
         for yy in range(y + 1, o + 1):
             clear((x, yy, z))
         for yy in range(o, y - SKIN + 1):
             blocks[(x, yy, z)] = look.rock
         for yy in range(y - SKIN + 1, y):
-            blocks[(x, yy, z)] = under
+            blocks[(x, yy, z)] = under or face(x, yy, z)
         if level is not None:
             for yy in range(y + 1, level + 1):
                 blocks[(x, yy, z)] = "minecraft:water"
@@ -443,12 +463,15 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
     ground._bottom = min(ground._bottom, min(new.values()) - SKIN + 1)
     ground._top = max(ground._top, max(new.values()) + 40)               # and the trees that went up with it
     changed = set(new)
-    stony = _steep(b, ground, free, changed, face, bare, seed)
+    white = {c for c, coat in coats.items() if "snow" in coat.top}
+    stony = _steep(b, ground, free, changed, face, bare, seed, white) | {c for c, coat in coats.items() if coat.bare}
     _shore(b, ground, wet, changed, bed, seed)
     for c, cover in covers.items():
         y, level = ground[c], ground.water.get(c)
         if c in wet or c in stony or not cover:
             continue
+        if _kind(cover[0]) == WATER:
+            cover = _cut(cover, (level or y) - y)
         for i, s in enumerate(cover):
             p = (c[0], y + 1 + i, c[1])
             here = blocks.get(p, AIR)
@@ -456,9 +479,25 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
                 break
             if here == AIR or _kind(s) == WATER:
                 blocks[p] = s
+    for (x, z), coat in coats.items():
+        p = (x, ground[(x, z)], z)
+        if coat.over and blocks.get((x, p[1] + 1, z), AIR) == AIR and _kind(blocks[p]) == EARTH:
+            blocks[(x, p[1] + 1, z)] = coat.over
+            if physics.name(blocks[p]) in ("grass_block", "podzol", "mycelium"):
+                blocks[p] = f"minecraft:{physics.name(blocks[p])}[snowy=true]"
     _replant(b, ground, lifted, old, wet, stony)
     changed |= _mend(b, ground, changed, area)
     return changed
+
+
+def _cut(cover: List[str], room: int) -> List[str]:
+    """Sea plants in the water that is left above them."""
+    cover = cover[:max(0, room)]
+    if cover and physics.name(cover[-1]) == "kelp_plant":
+        cover[-1] = "minecraft:kelp[age=25]"
+    elif cover and "half=lower" in cover[-1]:
+        cover[-1] = "minecraft:seagrass"
+    return cover
 
 
 def _flood(ground: Ground, new: Dict[Cell, int], lake: Optional[int]) -> Dict[Cell, int]:
@@ -514,8 +553,8 @@ def _river(ground: Ground, cells) -> Optional[int]:
     return min(levels, default=None)
 
 
-def _steep(b: Build, ground: Ground, free, changed: Set[Cell], face, bare, seed: int) -> Set[Cell]:
-    """Bare rock on the faces the change uncovers. Returns the columns whose surface is now rock."""
+def _steep(b: Build, ground: Ground, free, changed: Set[Cell], face, bare, seed: int, white=()) -> Set[Cell]:
+    """Bare rock on the faces the change uncovers. Returns the columns whose surface is now rock. white: under snow."""
     stony = set()
     for c in sorted({(x + i, z + j) for x, z in changed for i, j in N4 + ((0, 0),)} & free):
         (x, z), y = c, ground[c]
@@ -526,7 +565,7 @@ def _steep(b: Build, ground: Ground, free, changed: Set[Cell], face, bare, seed:
                 b.blocks[(x, yy, z)] = face(x, yy, z)
             changed.add(c)
         ledge = max(beside) - y >= 3
-        if y - low >= 3 and (ledge or value_noise3(x, y, z, 3.5, seed + 61) > .56) or c in bare and c in changed:
+        if y - low >= 3 and c not in white and (ledge or value_noise3(x, y, z, 3.5, seed + 61) > .56) or c in bare and c in changed:
             b.blocks[(x, y, z)] = face(x, y, z)
             stony.add(c)
     return stony
@@ -645,6 +684,175 @@ def hill(b: Build, ground: Ground, area, height: float = 8, seed: int = 0, rock=
     rough = min(1.0, height / 6)
     return _reshape(b, ground, area, free, {c: ground[c] + min(height, height * v + rough * min(1.0, 1.5 * v) * _grain(*c, seed))
                                       for c, v in rise.items()}, seed, rock)
+
+
+def mountain(b: Build, ground: Ground, area, height: Optional[float] = None, seed: int = 0, rock=None, snow=None) -> Set[Cell]:
+    """A mountain worn by the rain: a crest, spurs, and valleys that come down to the limits of the area, to the rivers
+    and to the houses. A long area makes a range. height: by default what the area allows (about a third of its width).
+    snow: True, False, or the y where it begins; by default on the top of high ones, never in a desert."""
+    area = columns(area)
+    free = _free(ground, area)
+    if height is not None and height <= 0:
+        raise ValueError("height must be more than 0 (use dig to go down)")
+    radius = max(_depth(free).values())
+    if radius < 9:
+        raise ValueError("no room for a mountain here: it needs about 20 x 20 blocks without buildings or water. Take a wider area, or use hill")
+    height = float(height or max(10, .75 * radius))
+    form = _form(free, seed)
+    push = lambda x, z: _ease(1.5 * form[(x, z)]) * (.35 + 1.3 * value_noise3(x, 21, z, max(7.0, .4 * radius), seed + 91))
+    shape, rain = erosion.carve(free, push, seed)
+    rise = _slopes(shape, height, radius, seed)
+    look = _look(b, ground, free)
+    base = sorted(ground[c] for c in free)[len(free) // 2]
+    line = _snow_line(snow, look, base, height, 26)
+    paint = lambda new: _alpine(ground, new, look, seed, base, height, line, rain)
+    return _reshape(b, ground, area, free, {c: ground[c] + v for c, v in rise.items()}, seed, rock, look=look, paint=paint)
+
+
+def _snow_line(snow, look: _Look, base: float, height: float, high: float) -> Optional[float]:
+    """The y where the snow begins, or None. By itself it comes on mountains at least `high`, not in a desert."""
+    if snow is None:
+        snow = height >= high and _family(look.top) == "soil"
+    return base + .55 * height if snow is True else None if snow is False else float(snow)
+
+
+def island(b: Build, ground: Ground, area, height: Optional[float] = None, seed: int = 0, rock=None, snow=None) -> Set[Cell]:
+    """An island in the open water of the area (sea, lake, wide river): beaches here, rocky coast there, green inside,
+    shallow water around. height: above the water; by default about a quarter of its width. Tall ones are mountains
+    that stand in the sea. The water stays open all around, so the area is wider than the island."""
+    area = columns(area)
+    if height is not None and height < 2:
+        raise ValueError("height must be 2 or more")
+    inside = _free(ground, area, river=True)
+    levels = Counter(ground.water[c] for c in inside if c in ground.water and c not in ground._flowing)
+    level = levels.most_common(1)[0][0] if levels else 0
+    wet = lambda c: ground.water.get(c) == level
+    free = {(x, z) for x, z in inside if wet((x, z)) and all(wet((x + i, z + j)) for i, j in N8)}
+    limit = _depth(free)
+    if max(limit.values(), default=0) < 7:
+        raise ValueError("an island needs open water around it, with its bed in the file: at least 16 x 16 blocks of it in the area")
+    shore, cove = .15 + .1 * min(1.0, 200 / len(free)), max(6.0, .16 * math.sqrt(len(free)))
+    coves = lambda c: 1.1 * max(-.1, fbm2(*c, cove, 3, seed + 100) - .46)
+    form = _form(free, seed + 20)
+    dry = _pieces({c for c, t in form.items() if limit[c] > 3 and t > shore + coves(c)}, 12) or {c for c in free if limit[c] > 4}
+    inland = _depth(dry)
+    radius = max(inland.values())
+    height = float(height or max(4, min(40, .5 * radius)))
+    low = min(1.0, height / 9)                       # low islands have beaches all around
+    sandy = {c: max(0.0, (8 + .25 * radius) * (value_noise3(c[0], 31, c[1], max(9.0, .5 * radius), seed + 101) - .42 * low)) for c in dry}
+    core = {c for c, d in inland.items() if d > min(sandy[c], .45 * radius) + .5}
+    depth = _depth(core)
+    broad = max(depth.values())
+    push = lambda x, z: _ease(1.3 * depth[(x, z)] / broad) * (.3 + 1.4 * value_noise3(x, 33, z, max(6.0, .5 * radius), seed + 102))
+    shape, rain = erosion.carve(core, push, seed)
+    round_ = .65 * max(0.0, 1 - height / 24)         # and the relief of a pillow rather than of the Alps
+    cape = {c: min(9.0, .27 * height) * _ease(1 - 1.4 * sandy[c]) * (.5 + value_noise3(c[0], 35, c[1], 6, seed + 103)) for c in core}
+    rise = {c: (1 - round_) * shape[c] + round_ * _ease(depth[c] / broad) for c in core}
+    high = max(rise.values())
+    want = {c: min(1.0, inland[c] / 4) for c in dry}
+    for c, v in rise.items():
+        rough = min(1.0, height / 14) * min(1.0, 6 * v) * _grain(*c, seed)
+        want[c] = 1 + cape[c] * min(1.0, .5 + depth[c] / 5) + (height - 1 - cape[c]) * v / high + rough
+    steep = max(2.2, 2.4 * height / radius)
+    want = erosion.drain(want, lambda x, z: steep + 6 * (sandy[(x, z)] < .4))
+    grow = height / max(want.values())
+    new = {c: level + (v if v < 1.5 else v * grow) for c, v in want.items()}
+    new.update(_sea_floor(ground, free, dry, level, seed))
+    look = _look(b, ground, free, 40, green=True)
+    line = _snow_line(snow, look, level, height, 45)
+    paint = lambda n: _coast(ground, n, look, seed, level, height, line, rain, sandy)
+    return _reshape(b, ground, area, free, new, seed, rock, look=look, paint=paint)
+
+
+def _pieces(cells: Set[Cell], least: int) -> Set[Cell]:
+    """The cells without the specks: groups of fewer than `least`."""
+    left, out = set(cells), set()
+    while left:
+        group = [left.pop()]
+        for x, z in group:
+            for i, j in N4:
+                c = (x + i, z + j)
+                if c in left:
+                    left.discard(c)
+                    group.append(c)
+        if len(group) >= least:
+            out.update(group)
+    return out
+
+
+def _sea_floor(ground: Ground, free: Set[Cell], dry: Set[Cell], level: int, seed: int) -> Dict[Cell, float]:
+    """The bed around an island: a shallow shelf, then a slope down to the bed that is there."""
+    under = free - dry
+    away, limit = _depth(under, lambda c: c not in dry), _depth(under, lambda c: c in dry)
+    new = {}
+    for c, d in away.items():
+        x, z = c
+        shelf = 1 + 9 * value_noise3(x, 37, z, 12, seed + 104)
+        deep = .8 + .28 * min(d, shelf) + 1.1 * max(0.0, d - shelf) + .8 * (value_noise3(x, 39, z, 4, seed + 105) - .5)
+        deepest = level - ground[c]
+        reach = _ease(limit[c] / max(2.0, min(limit[c] + d, 1.2 * deepest)))
+        new[c] = level - max(1.0, deepest + (min(deep, deepest) - deepest) * reach)
+    return new
+
+
+def _coast(ground: Ground, new: Dict[Cell, int], look: _Look, seed: int, level: int, height: float, snow: Optional[float],
+           rain, sandy) -> Dict[Cell, _Coat]:
+    """Sand on the beaches and in the shallows, gravel here and there, and the land above as on a mountain."""
+    coats = _alpine(ground, {c: y for c, y in new.items() if y > level}, look, seed, level, height, snow, rain)
+    sand = "minecraft:red_sand" if physics.name(look.top) == "red_sand" else "minecraft:sand"
+    for (x, z), y in new.items():
+        patch = value_noise3(x, 41, z, 6, seed + 106)
+        if y < level:
+            coats[(x, z)] = _Coat("minecraft:gravel" if patch > .5 + .05 * (level - y) or hash01(x, 2, z, seed) < .04 else sand, sand)
+        elif y <= level + 1 + (patch > .62) and (sandy.get((x, z), 0) > .4 or y == level):
+            coats[(x, z)] = _Coat(sand, sand)
+    return coats
+
+
+def sea(b: Build, area, y: int = 62, depth: int = 12, seed: int = 0) -> Ground:
+    """Open water with its bed, to start a scene of islands: the surface at y, the bed about `depth` lower. Returns
+    the ground, like `read`."""
+    if depth < 3:
+        raise ValueError("depth must be 3 or more")
+    for x, z in sorted(columns(area)):
+        bed = y - depth + int(round(.5 * depth * (fbm2(x, z, 26, 3, seed + 110) - .5)))
+        top = "minecraft:gravel" if value_noise3(x, 43, z, 7, seed + 111) > .55 else "minecraft:sand"
+        for yy in range(y - depth - depth // 3 - 5, y + 1):
+            b.blocks[(x, yy, z)] = "minecraft:water" if yy > bed else top if yy > bed - 3 else "minecraft:stone"
+    return read(b)
+
+
+def _slopes(shape: Dict[Cell, float], height: float, radius: float, seed: int, coast=None) -> Dict[Cell, float]:
+    """The shape at its height, a little uneven, without closed hollows; needles are cut down to slopes rock can hold."""
+    most = max(2.4, 2.6 * height / radius)
+    steep = lambda x, z: (coast(x, z) if coast else 0) + most * (.8 + .9 * value_noise3(x, 23, z, 7, seed + 93))
+    rough = min(1.0, height / 14)
+    want = {c: height * v + rough * min(1.0, 6 * v) * _grain(*c, seed) for c, v in shape.items()}
+    rise = erosion.drain(want, steep)
+    grow = height / max(1.0, sorted(rise.values())[-4])                  # a summit of a few blocks, not a needle
+    return {c: min(height, v * grow) for c, v in rise.items()}
+
+
+def _alpine(ground: Ground, new: Dict[Cell, int], look: _Look, seed: int, base: float, height: float, snow: Optional[float],
+            rain) -> Dict[Cell, _Coat]:
+    """Grass on the gentle slopes below, rock where it is steep and high, gravel in the gullies, snow on the top."""
+    at = lambda x, z: new.get((x, z), ground.get((x, z), base))
+    coats = {}
+    for (x, z), y in new.items():
+        lean = math.hypot(at(x + 2, z) - at(x - 2, z), at(x, z + 2) - at(x, z - 2)) / 4
+        share = min(1.0, max(0.0, (y - base) / height))
+        patch = value_noise3(x, 25, z, 5, seed + 95) - .5
+        tall = min(1.0, height / 30)
+        white = snow is not None and y - snow + min(7.0, .22 * height) * patch + 2 * (hash01(x, 1, z, seed + 96) - .5)
+        if white is not False and white > 0 and lean < 2.2 + min(2.0, 7 * white / height) + 1.5 * patch:
+            coats[(x, z)] = _Coat("minecraft:snow_block", "minecraft:snow_block", True)
+        elif lean > 1.9 - 1.3 * share * tall + patch or share * tall > .75 + .5 * patch:
+            gully = rain.get((x, z), 0) > 18 and lean > .6 and patch > -.2
+            coats[(x, z)] = _Coat("minecraft:gravel" if gully and _family(look.top) == "soil" else "", None, True,
+                                  "minecraft:snow[layers=1]" if white is not False and white > -3 and lean < 1.6 else None)
+        elif white is not False and white > -3:
+            coats[(x, z)] = _Coat(look.top, look.under, False, "minecraft:snow[layers=1]")
+    return coats
 
 
 def dig(b: Build, ground: Ground, area, depth: float = 4, water: bool = False, seed: int = 0, rock=None) -> Set[Cell]:
