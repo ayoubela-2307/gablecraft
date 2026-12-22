@@ -118,9 +118,9 @@ saving are there too, and your original file is never overwritten. Everything st
 
 ### Reshape your land
 
-Copy a piece of your world, open it, select a place and say what you want: a hill, a cliff, a lake, a wider river, a
-gentler slope, a level place to build on. The change joins the land around it with the same grass, sand or rock. Your
-buildings and rivers stay as they are, and trees and flowers follow the ground.
+Copy a piece of your world, open it, select a place and say what you want: a mountain, an island, a cliff, a lake, a
+wider river, a gentler slope, a level place to build on. The change joins the land around it with the same grass, sand
+or rock. Your buildings and rivers stay as they are, and trees and flowers follow the ground.
 
 ### Your textures, your game
 

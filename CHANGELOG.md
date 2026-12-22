@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (2026-12-22)
+
+- **Mountains** (`land.mountain`): ridges, spurs and valleys shaped by simulated rain, with rock faces, gravel in the
+  gullies and snow on the high ones. A long area makes a range. Rivers and houses inside stay at the bottom of the valleys.
+- **Islands** (`land.island`, `land.sea`): beaches, rocky capes, shallow water around, in a sea the user has or in an empty
+  one made for it.
+
 ## 0.10.0 (2026-12-22)
 
 - **Terraforming** (`land`, with a guide): change land that is already there. Hills, hollows, lakes, bays, cliffs, level

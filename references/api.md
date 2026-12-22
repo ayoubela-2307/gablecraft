@@ -208,6 +208,9 @@ How to use it all: [nature.md](nature.md).
 `land.read(b)` — the ground of a build, `{(x, z): y}` under plants and trees, with `.water` (`{(x, z): level}`), `.built` and `.trees`. The tools of `nature` take it as `ground`. Read again after building or after `nature`.
 `land.columns(area, grow=0)` — the set of `(x, z)` columns of an area, `grow` blocks wider on every side.
 `land.hill(b, ground, area, height=8, seed=0, rock=None)` — a natural hill, highest in the middle of the area, nothing at its limits. `rock`: a block spec for steep faces instead of the rock of the place.
+`land.mountain(b, ground, area, height=None, seed=0, rock=None, snow=None)` — a mountain with ridges and valleys worn by the rain, that lead down to the limits of the area, rivers and houses. `snow`: `True`, `False` or the y where it begins.
+`land.island(b, ground, area, height=None, seed=0, rock=None, snow=None)` — an island in open water, with beaches, rocky capes and shallows; `height` is above the water.
+`land.sea(b, area, y=62, depth=12, seed=0)` — open water with its bed, to start a scene of islands; returns the ground.
 `land.dig(b, ground, area, depth=4, water=False, seed=0, rock=None)` — a hollow; the river beside comes in at its level; `water=True` makes a lake.
 `land.flatten(b, ground, area, y=None, seed=0, rock=None)` — a level place; the slope around it is taken inside the area.
 `land.cliff(b, ground, area, height=None, facing=None, seed=0, rock=None)` — a rock face with ledges looking at `facing`; both are found from the slope when left out.
