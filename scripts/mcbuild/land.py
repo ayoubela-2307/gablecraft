@@ -1,5 +1,6 @@
 """Changing land that is already there (a world the user copied, a finished scene): hills, mountains, cliffs, hollows,
-lakes, islands, gentle slopes, level places. Every change joins the land around it and leaves buildings and rivers alone.
+canyons, caves, arches, lakes, islands, gentle slopes, level places. Every change joins the land around it and leaves
+buildings and rivers alone.
 
     ground = land.read(b)
     changed = land.hill(b, ground, area, 8)
@@ -41,6 +42,12 @@ SKIN = 4                    # layers laid again under a new surface
 MARGIN = 2                  # blocks left alone around a building
 FACES = {"stone": (("stone", .5), ("andesite", .68), ("cobblestone", .8), ("mossy_cobblestone", 9)),
          "deepslate": (("deepslate", .55), ("tuff", .72), ("cobbled_deepslate", 9))}
+
+LAYERS = {"stone": ("stone", "stone", "andesite", "stone", "tuff", "stone", "granite", "stone", "andesite"),
+          "deepslate": ("deepslate", "tuff", "deepslate", "deepslate", "cobbled_deepslate"),
+          "sandstone": ("sandstone", "sandstone", "white_terracotta", "sandstone", "sandstone", "yellow_terracotta"),
+          "red_sandstone": ("terracotta", "orange_terracotta", "terracotta", "yellow_terracotta", "orange_terracotta", "red_terracotta",
+                            "white_terracotta", "orange_terracotta", "brown_terracotta", "light_gray_terracotta")}
 
 _KINDS: Dict[str, int] = {}
 
@@ -382,6 +389,24 @@ def _rock_face(look: _Look, rock, seed: int):
     return fn
 
 
+def _layers(look: _Look, rock, seed: int):
+    """Rock in level beds of one to three blocks that bend a little, as a canyon shows them."""
+    beds = LAYERS.get(physics.name(look.rock))
+    if rock is not None or not beds:
+        return _rock_face(look, rock, seed)
+    pile: List[str] = []
+    k = 0
+    while len(pile) < 64:
+        n = beds[int(hash01(k, 7, 0, seed + 53) * len(beds))]
+        pile += [n] * (1 + int(2.6 * hash01(k, 8, 0, seed + 54)))
+        k += 1
+
+    def fn(x, y, z):
+        n = pile[int(math.floor(y + 3 * value_noise3(x, 0, z, 22, seed + 55))) % len(pile)]
+        return "minecraft:" + n + ("[axis=y]" if n == "deepslate" else "")
+    return fn
+
+
 class _Coat(NamedTuple):
     """What a column is made of, when it is not what the place is made of."""
     top: str
@@ -391,7 +416,7 @@ class _Coat(NamedTuple):
 
 
 def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Dict[Cell, float], seed: int, rock=None, bare=(),
-             flood: bool = False, lake: Optional[int] = None, look: Optional[_Look] = None, paint=None) -> Set[Cell]:
+             flood: bool = False, lake: Optional[int] = None, look: Optional[_Look] = None, paint=None, face=None) -> Set[Cell]:
     """Give the columns their new heights: surface and layers, rock where it is steep, water where it comes in,
     plants and trees moved with the ground. Returns the columns that changed.
     paint: from {column: new height}, the _Coat of those that get one."""
@@ -405,7 +430,7 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
     if not new:
         return set()
     look, blocks = look or _look(b, ground, free), b.blocks
-    face = _rock_face(look, rock, seed)
+    face = face or _rock_face(look, rock, seed)
     bed = resolve(look.top)
     if _family(look.top) == "soil":
         bed = Material([("sand", 4), ("gravel", 3), ("dirt", 2), ("clay", 1)], scale=5, seed=seed, grain=.12)
@@ -877,6 +902,156 @@ def dig(b: Build, ground: Ground, area, depth: float = 4, water: bool = False, s
         if sum(y < level - .5 for c, y in new.items() if c not in ground.water) < 6:
             raise ValueError("no room for a lake: the ground slopes too much here. Dig deeper, or flatten the area first")
     return _reshape(b, ground, area, free, new, seed, rock, flood=True, lake=level)
+
+
+def canyon(b: Build, ground: Ground, area, depth: Optional[float] = None, width: Optional[float] = None, path=None, water: bool = False,
+           seed: int = 0, rock=None) -> Set[Cell]:
+    """A gorge that winds along the area, with walls in steps and level beds of rock, and a floor you walk on. It comes
+    up gently at its ends, or opens where the land falls. path: its middle line [(x, z), ...] instead of the length of
+    the area; width: from rim to rim; water=True: a stream at the bottom."""
+    area = columns(area)
+    if depth is not None and depth < 3:
+        raise ValueError("depth must be 3 or more")
+    free = _free(ground, area)
+    line, room = _winding(free, seed) if path is None else (_polyline(path), 0)
+    wide = float(width or max(7, min(30, .62 * room if path is None else 14)))
+    line = _bends(line, room, wide, seed) if path is None else line
+    line = [p for p in line if (int(round(p[0])), int(round(p[1]))) in ground]
+    if len(line) < 16 or path is None and room < 9:
+        raise ValueError("no room for a canyon here: it needs a strip of land about 10 blocks wide and 20 long, without buildings or water")
+    depth = float(depth or max(5, min(28, .8 * wide)))
+    heights = [ground[(int(round(x)), int(round(z)))] for x, z in line]
+    top = sorted(heights)[len(heights) // 2]
+    floor = int(round(top - depth))
+    near: Dict[Cell, Tuple[float, int]] = {}
+    reach = int(wide * .75) + 3
+    for k, (px, pz) in enumerate(line):
+        for x in range(int(px) - reach, int(px) + reach + 1):
+            for z in range(int(pz) - reach, int(pz) + reach + 1):
+                d = math.hypot(x - px, z - pz)
+                if d < near.get((x, z), (reach, 0))[0]:
+                    near[(x, z)] = (d, k)
+    run = min(1.7 * depth, .36 * len(line))
+    open_ = [min(heights[:4]) <= floor + 2, min(heights[-4:]) <= floor + 2]
+    limit, steps = _depth(free), max(1, int(round(depth / 6)))
+    new, bed, bottom = {}, set(), set()
+    for c in free & near.keys():
+        (x, z), (d, k) = c, near[c]
+        half = .5 * wide * (.72 + .62 * value_noise3(k, 45, 0, 11, seed + 121))
+        d += 2.6 * (value_noise3(x, 47, z, 6, seed + 122) - .5)
+        flat = max(1.6, .34 * half)
+        u = (d - flat) / max(1.0, half - flat)
+        if u >= 1:
+            continue
+        rise = 0.0
+        if u > 0:                                    # cliffs and ledges in turn
+            f = u * steps
+            f = min(steps - .01, max(0.0, f + min(1.0, 3 * u) * .8 * (value_noise3(x, 49, z, 8, seed + 123) - .5)))
+            rise = (int(f) + _ease((f - int(f)) / .4)) / steps
+        end = min(k if not open_[0] else 10 ** 6, len(line) - 1 - k if not open_[1] else 10 ** 6)
+        ramp = 1 - _ease(end / run)
+        low = floor + ramp * (heights[k] - floor)
+        want = max(low + (ground[c] - low) * rise, ground[c] - 3.4 * (limit[c] - .4))
+        if want < ground[c] - .5:
+            new[c] = want
+            if u <= 0 and want < floor + .5:
+                bottom.add(c)
+                if water and d < min(flat - .4, 1.3 + 1.2 * value_noise3(k, 51, 0, 6, seed + 124)):
+                    bed.add(c)
+    for c in bed:
+        if all((c[0] + i, c[1] + j) in bottom for i, j in N8):
+            new[c] = floor - 3
+    look = _look(b, ground, free)
+
+    def paint(now):
+        at = lambda x, z: now.get((x, z), ground.get((x, z), top))
+        coats = {}
+        for (x, z), y in now.items():
+            lean = max(at(x + 1, z), at(x - 1, z), at(x, z + 1), at(x, z - 1)) - min(at(x + 1, z), at(x - 1, z), at(x, z + 1), at(x, z - 1))
+            patch = value_noise3(x, 53, z, 5, seed + 125)
+            if (x, z) in bottom:
+                if patch > .56:
+                    coats[(x, z)] = _Coat("minecraft:gravel" if patch > .66 or _family(look.top) != "soil" else "minecraft:coarse_dirt", look.under)
+            elif lean > 2 + 1.6 * patch or patch > .7:
+                coats[(x, z)] = _Coat("", None, True)
+            elif lean > 1:
+                coats[(x, z)] = _Coat(look.top, None)
+        return coats
+    return _reshape(b, ground, area, free, new, seed, rock, flood=water, lake=floor - 1 if water else None, look=look, paint=paint,
+                    face=_layers(look, rock, seed))
+
+
+def _winding(free: Set[Cell], seed: int):
+    """The middle line of an area, along its length, and how wide the area is there (its narrow places count)."""
+    xs, zs = [c[0] for c in free], [c[1] for c in free]
+    long_x = max(xs) - min(xs) >= max(zs) - min(zs)
+    rows: Dict[int, List[int]] = {}
+    for x, z in free:
+        t, s = (x, z) if long_x else (z, x)
+        rows.setdefault(t, []).append(s)
+    line, widths = [], []
+    for t in range(min(rows), max(rows) + 1):
+        row = sorted(rows.get(t, ()))
+        if len(row) > 5:
+            best, start = (0, 0), 0                  # its longest piece
+            for k in range(1, len(row) + 1):
+                if k == len(row) or row[k] != row[k - 1] + 1:
+                    best, start = max(best, (k - start, start)), k
+            line.append((t, row[best[1]] + (best[0] - 1) / 2))
+            widths.append(best[0])
+    middle = [sum(s for _, s in line[max(0, k - 5):k + 6]) / len(line[max(0, k - 5):k + 6]) for k in range(len(line))]
+    room = sorted(widths)[len(widths) // 5] if widths else 0
+    return [(t, s, long_x) for (t, _), s in zip(line, middle)], room
+
+
+def _bends(line, room: float, wide: float, seed: int):
+    """The line with the meanders the room allows, as (x, z) points about a block apart."""
+    sway = max(0.0, .5 * (room - .8 * wide) - 1)
+    wave = max(30.0, 2.8 * wide)
+    turn = 6.28 * hash01(3, 1, 4, seed + 126)
+    out = []
+    for t, s, long_x in line:
+        s += sway * (.8 * math.sin(6.28 * t / wave + turn) + .9 * (value_noise3(t, 55, 0, 13, seed + 127) - .5))
+        out.append((float(t), s) if long_x else (s, float(t)))
+    return _polyline(out)
+
+
+def _polyline(points) -> List[Tuple[float, float]]:
+    """The points of a line a block apart, its corners rounded."""
+    pts = [(float(p[0]), float(p[-1])) for p in points]
+    for _ in range(3 if 2 < len(pts) < 24 else 0):
+        pts = [pts[0]] + [q for a, c in zip(pts, pts[1:]) for q in ((.75 * a[0] + .25 * c[0], .75 * a[1] + .25 * c[1]),
+                                                                    (.25 * a[0] + .75 * c[0], .25 * a[1] + .75 * c[1]))] + [pts[-1]]
+    out = pts[:1]
+    for p in pts[1:]:
+        far = math.hypot(p[0] - out[-1][0], p[1] - out[-1][1])
+        x, z = out[-1]
+        for k in range(1, int(far) + 1):
+            out.append((x + (p[0] - x) * k / far, z + (p[1] - z) * k / far))
+    return out
+
+
+def cave(b: Build, ground: Ground, area, size: Optional[float] = None, lush: bool = False, lit: bool = True, seed: int = 0) -> Set[Cell]:
+    """A cave you walk into, with a way in from a slope (or a ramp where the land is flat), a hall and side chambers.
+    The land above does not move; it never goes under a building or near water. size: the radius of the hall, 5 to 12.
+    lush: moss, azaleas and glow berries instead of dripstone. lit: glow lichen wherever a monster could appear."""
+    from . import caves
+    return caves.cave(b, ground, columns(area), size, lush, lit, seed)
+
+
+def arch(b: Build, ground: Ground, area, height: Optional[float] = None, seed: int = 0, rock=None) -> Set[Cell]:
+    """A natural arch of rock along the length of the area, its feet at the two ends (on land or on the bed of the
+    water), green on top. height: of its top above the land or the water; by default a bit more than half its length."""
+    from . import caves
+    return caves.arch(b, ground, columns(area), height, seed, rock)
+
+
+def _again(b: Build, ground: Ground) -> None:
+    """Read it anew, in place."""
+    fresh = read(b)
+    ground.clear()
+    ground.update(fresh)
+    ground.__dict__.update(fresh.__dict__)
 
 
 def flatten(b: Build, ground: Ground, area, y: Optional[int] = None, seed: int = 0, rock=None) -> Set[Cell]:

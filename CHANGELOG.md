@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-22)
+
+- **Canyons** (`land.canyon`): a gorge that winds, with walls in steps, level beds of rock (terracotta in red sand), a floor
+  to walk on from end to end, and a stream if you want one.
+- **Caves** (`land.cave`): a way in from a slope, or a ramp on flat land, a hall and side chambers, with dripstone, or moss
+  and glow berries. Every floor can be reached on foot, no corner is dark enough for monsters, and the land above does not move.
+- **Arches** (`land.arch`): natural arches of rock, on land or in the sea, green on top.
+
 ## 0.11.0 (2026-12-22)
 
 - **Mountains** (`land.mountain`): ridges, spurs and valleys shaped by simulated rain, with rock faces, gravel in the

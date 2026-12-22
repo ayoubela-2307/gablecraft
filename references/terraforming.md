@@ -30,6 +30,10 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 | "with snow", "no snow" | `snow=True`, `snow=False`, or `snow=95` for the y where it begins |
 | "an island", "islands" | `land.island(b, ground, area, 12)`: the area is a piece of open water |
 | "an island from nothing", "an archipelago" | `ground = land.sea(b, ((0, 0), (149, 149)))`, then an `island` or several |
+| "a canyon", "a gorge", "a ravine" | `land.canyon(b, ground, area, 16)`; `water=True` for a stream; `width=8` for a narrow ravine |
+| "a canyon from here to there" | `land.canyon(b, ground, area, 16, path=[(x, z), (x, z), ...])` |
+| "a cave" | `land.cave(b, ground, area)`; `lush=True` for moss and glow berries; `lit=False` to leave it dark |
+| "an arch", "a rock bridge" | `land.arch(b, ground, area, 20)`: it goes along the length of the area |
 | "a hollow", "dig here" | `land.dig(b, ground, area, 4)` |
 | "widen the river", "a bay" | `land.dig(b, ground, area, 5)` with an area that reaches the water: it comes in at its own level |
 | "a lake", "a pond here" | `land.dig(b, ground, area, 5, water=True)` |
@@ -54,6 +58,14 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 - **An island** is smaller than its area: water stays open all around. Give 60 × 60 for an island of about 45.
   `height` 3 to 6 is a sandbank with grass, 10 to 16 a green island with rocky capes, 25 and more a mountain in the sea.
   The bed of the sea has to be in the file. In a river it leaves a channel on both sides.
+- **A canyon** winds only if the area is wider than it: give 40 × 100 for one of 24 wide. It comes up gently at both ends,
+  so an area at least 6 times as long as it is deep can be walked from end to end. In red sand its walls are bands of terracotta.
+- **A cave** needs about 24 × 24 without buildings or water. Best is an area that holds the foot of a hill or a cliff
+  and what is behind it: the way in opens in the slope. On flat land it is a ramp, and the file has to be about 20 deep.
+  Glow lichen keeps monsters away; tell the user it is there on purpose. `size` is the radius of the hall.
+- **An arch** needs a strip about 3 times as long as it is wide, 18 × 7 at least; 60 × 22 with a height of 24 is a landmark.
+  Its feet stand on land or on the bed of the water, and boats and paths go under it. If a building is in the way it takes
+  another place in the area, or a shorter span: give a wide area when you do not mind where it stands.
 - **Vary the sizes:** one large island and two or three small ones, not in a row; a main peak with a lower one beside it.
 - **The slopes are inside the area.** The heart of the area gets the full change and its limits get none. For a level place
   of 20 × 20, give 32 × 32 (`grow=6`), and tell the user that the ground is joined 6 blocks around.
@@ -104,6 +116,9 @@ print(s.push("a cliff here"))                   # after you have looked at the p
   Leave 6 blocks or more.
 - `nature.terrain` with a large `amplitude` for mountains: it makes round bumps. Lay flat land with it, then call
   `land.read` and `land.mountain`.
+- A picture from above shows nothing of a cave: cut the land open at the height of the hall. Make a `Build` with the
+  blocks up to that y and render it.
+- A canyon or a cave in a file that is only a few blocks deep. Ask the user to copy the place from further down.
 - Asking for 20 blocks of height in a small selection: it makes a rock tower, not a hill.
 - Using `nature.terrain` or `Build.fill` on existing land: everything there is lost, and the seams show.
 - Calling `land.read` before placing the house, then changing the land with that old `ground`: read it again after building.
