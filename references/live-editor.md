@@ -128,8 +128,8 @@ What they write in the page reaches you through `live wait`:
 ## Textures
 
 The page uses the same textures as the renders (see [user-setup.md](user-setup.md)). With a client
-`.jar`, it draws Minecraft's own block models; with the free pack, simplified shapes. Chests, heads
-and banners are simplified in both.
+`.jar`, it draws Minecraft's own block models; with the free pack, simplified shapes. Banner patterns,
+player skins, pottery sherds and the text of signs are never shown: a build does not hold them.
 
 ## Versions
 

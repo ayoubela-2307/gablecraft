@@ -49,6 +49,14 @@ class Quads(unittest.TestCase):
     def test_unknown_block_still_drawn(self):
         self.assertEqual(len(quads_for("mod:thing", self.chain)["quads"]), 6)
 
+    def test_bubbles_are_water(self):
+        b = Build("spring")
+        b.set(0, 0, 0, "water")
+        b.set(0, 1, 0, "bubble_column")
+        s = Session(b, chain=TextureChain("bundled"))
+        water, bubbles = (s._model("minecraft:" + n) for n in ("water", "bubble_column"))
+        self.assertEqual(water, bubbles)                          # one body: no face between the two
+
     def test_official_models_when_the_pack_has_them(self):
         with tempfile.TemporaryDirectory() as d:
             def put(path, data):
@@ -235,6 +243,20 @@ class Saving(unittest.TestCase):
             self.assertEqual(f.read(), b"someone else's")
         other = [n for n in names if n != "hut.litematic"][0]
         self.assertEqual(load(os.path.join(self.game, other)).get(0, 2, 0), "minecraft:glowstone")
+
+    def test_a_file_opened_from_the_game_folder_is_never_overwritten(self):
+        # the copy for the game has the same name and the same folder as the user's own file
+        path, s = self.open(self.game, copy_to=self.game)
+        with open(path, "rb") as f:
+            original = f.read()
+        for y in (1, 2):
+            s.edit({(0, y, 0): "glowstone"}, "user")
+            copy = s.save()["copy"]
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), original)
+            self.assertNotEqual(os.path.normcase(copy), os.path.normcase(path))
+            self.assertEqual(load(copy).get(0, y, 0), "minecraft:glowstone")
+        self.assertEqual(len(os.listdir(self.game)), 2)               # the second save replaces the first copy
 
     def test_unsaved_work_survives_a_crash(self):
         path, s = self.open(self.home)

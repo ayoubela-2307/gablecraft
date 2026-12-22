@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1 (2026-12-22)
+
+- **Fix: a save in the 3D editor could replace the user's original.** When the file was opened from the game's own schematics folder,
+  the copy made for the game took its place. It now takes another name, and the original stays as it was.
+- **Chests look like chests:** in the 3D editor and on the pictures they were cubes of planks. They now have a lid, a latch in
+  front and the textures of the user's game (single, double, trapped, ender and copper chests); the two halves of a double chest join.
+- **So does every other block the game draws on its own:** shulker boxes, banners, heads and skulls (dragon and piglin too), decorated
+  pots, conduits, copper golem statues in their four poses, bells, the book of enchanting tables and lecterns, End portals, and the beds and
+  signs of versions before 26.2. They have their real shape, their direction and the textures of the user's game, in the 3D editor and on the
+  pictures. What only the world knows stays out: banner patterns, player skins, pottery sherds, the text of signs.
+- Heavy cores have their texture; bubble columns look like water; pictures no longer cut a banner that stands on the highest block.
+
 ## 0.9.0 (2026-12-21)
 
 - **Three new recipes:** a river (one water level, banks, footbridge, ford, landing stage with a boat), a harbour (quay, jetty on
