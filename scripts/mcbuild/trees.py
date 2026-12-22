@@ -401,6 +401,16 @@ def _soft(state: Optional[str]) -> bool:
     return any(k in s for k in CROSS_PLANTS) or s in ("minecraft:leaf_litter", "minecraft:snow", "minecraft:vine")
 
 
+def _whole_plants(b: Build, cells) -> None:
+    """Something now stands in `cells`: where it took the place of one half of a two-block plant
+    (tall grass, a large fern, a rose bush), the other half goes too, as it would drop in the game."""
+    for x, y, z in cells:
+        for up, half in ((1, "half=upper"), (-1, "half=lower")):
+            s = b.blocks.get((x, y + up, z))
+            if s and half in s and _soft(s) and b.get(x, y, z).partition("[")[0] != s.partition("[")[0]:
+                b.blocks[(x, y + up, z)] = "minecraft:air"
+
+
 _EARTH = ("dirt", "grass_block", "podzol", "mud", "moss_block", "sand", "gravel", "mycelium", "clay", "snow_block", "farmland")
 
 
@@ -472,6 +482,7 @@ def tree(b: Build, x: int, y: int, z: int, kind: str = "oak", height: Optional[i
         count += _twigs(b, g, (x, y, z), p["fence"], placed)
     if details:
         count += _details(b, p, placed, reached, y, seed)
+    _whole_plants(b, placed | reached)
     return count
 
 

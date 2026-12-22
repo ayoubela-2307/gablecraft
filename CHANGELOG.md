@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2 (2026-12-22)
+
+- A tree, a stump, a fallen trunk or a rock that takes the place of one half of a tall plant (tall grass, a large fern, a rose
+  bush) now takes the other half away too. Before, `nature.woods` on a meadow could leave the top of the grass in the air, and it
+  dropped in the game.
+
 ## 0.12.1 (2026-12-22)
 
 - An arch out at sea is as green as the coast nearby; it was covered with sand.
