@@ -194,32 +194,24 @@ def _washed(state: str) -> bool:
     return state == AIR or n in FLOWERS or n in CROPS or n.endswith(("torch", "_carpet", "_button", "rail", "snow", "leaf_litter", "_sapling"))
 
 
+def _lowest(blocks) -> Dict[tuple, int]:
+    lowest: Dict[tuple, int] = {}
+    for x, y, z in blocks:
+        if y < lowest.get((x, z), 10 ** 6):
+            lowest[(x, z)] = y
+    return lowest
+
+
 def _find(build) -> Dict[tuple, list]:
     """{(kind, block, why): [cells]}."""
     blocks = {p: s for p, s in build.blocks.items() if s != AIR}
     if not blocks:
         return {}
-    floor = min(p[1] for p in blocks)
     lo, hi = [min(p[i] for p in blocks) for i in range(3)], [max(p[i] for p in blocks) for i in range(3)]
-    lowest: Dict[tuple, int] = {}
-    for x, y, z in blocks:
-        if y < lowest.get((x, z), 10 ** 6):
-            lowest[(x, z)] = y
-    found: Dict[tuple, list] = {}
-    wet = []
+    lowest = _lowest(blocks)
+    found, wet = _drops(blocks, blocks, lowest), []
     for p, s in blocks.items():
         n = name(s)
-        if p[1] > floor and _fussy(s):               # under the lowest layer there is the player's own ground
-            why = _unheld(blocks, p, s, n)
-            if not why and p[1] > lowest[(p[0], p[2])] and (n in FALLS or n.endswith("_concrete_powder")):
-                below = _rest(blocks, p, "down")
-                if below == AIR or _washed(below) and not n.endswith("carpet") and not name(below).endswith(("torch", "_button", "rail", "_carpet")) \
-                        or name(below) in ("water", "lava"):
-                    why = "falls: nothing holds it up"
-            if why:
-                found.setdefault(("would_drop", n, why), []).append(p)
-        if n.endswith("leaves") and "persistent=true" not in s and _decays(blocks, p):
-            found.setdefault(("would_drop", n, "decays: no trunk near it, and persistent=true is missing"), []).append(p)
         if n in ("water", "lava") or "waterlogged=true" in s:
             for side in ("down", "north", "south", "east", "west"):
                 d = SIDES[side]
@@ -244,6 +236,27 @@ def _find(build) -> Dict[tuple, list]:
     return found
 
 
+def _drops(blocks, cells, lowest) -> Dict[tuple, list]:
+    """What breaks, falls or decays among these cells."""
+    found: Dict[tuple, list] = {}
+    floor = min(lowest.values(), default=0)
+    for p in cells:
+        s = blocks[p]
+        n = name(s)
+        if p[1] > floor and _fussy(s):               # under the lowest layer there is the player's own ground
+            why = _unheld(blocks, p, s, n)
+            if not why and p[1] > lowest[(p[0], p[2])] and (n in FALLS or n.endswith("_concrete_powder")):
+                below = _rest(blocks, p, "down")
+                if below == AIR or _washed(below) and not n.endswith("carpet") and not name(below).endswith(("torch", "_button", "rail", "_carpet")) \
+                        or name(below) in ("water", "lava"):
+                    why = "falls: nothing holds it up"
+            if why:
+                found.setdefault(("would_drop", n, why), []).append(p)
+        if n.endswith("leaves") and "persistent=true" not in s and _decays(blocks, p):
+            found.setdefault(("would_drop", n, "decays: no trunk near it, and persistent=true is missing"), []).append(p)
+    return found
+
+
 _STEADY = {"sand": "sandstone", "red_sand": "red_sandstone", "gravel": "andesite", "suspicious_sand": "sandstone", "suspicious_gravel": "andesite"}
 
 
@@ -251,15 +264,32 @@ def mend(build) -> int:
     """Repair what `troubles` finds, when the answer is plain: a lantern turns over or goes, a plant on the
     wrong ground goes, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
     left for you. Returns the number of blocks changed."""
-    blocks, count = build.blocks, 0
-    for (kind, n, why), cells in _find(build).items():
-        if kind != "would_drop" or n.endswith("_door") or n in ("ladder", "anvil", "chipped_anvil", "damaged_anvil", "dragon_egg"):
+    cells = [p for p, s in build.blocks.items() if s != AIR]
+    return len(_settle(build.blocks, cells, _lowest(cells)))
+
+
+def _settle(blocks, cells, lowest) -> List[tuple]:
+    """`mend` for some cells only, then for what lets go in turn. lowest: {(x, z): y of the lowest block}, for these
+    columns at least. Returns the cells changed."""
+    changed: List[tuple] = []
+    while cells:
+        done, gone = _repair(blocks, _drops(blocks, [p for p in cells if (p[0], p[2]) in lowest], lowest))
+        changed += done                              # a vine that goes lets go of the one below it
+        cells = sorted({q for p in gone for d in SIDES.values() for q in [(p[0] + d[0], p[1] + d[1], p[2] + d[2])] if blocks.get(q, AIR) != AIR})
+    return changed
+
+
+def _repair(blocks, found) -> Tuple[List[tuple], List[tuple]]:
+    """(cells changed, those now empty)."""
+    done, gone = [], []
+    for (_, n, why), cells in found.items():
+        if n.endswith("_door") or n in ("ladder", "anvil", "chipped_anvil", "damaged_anvil", "dragon_egg"):
             continue
         for p in cells:
             s = blocks.get(p)
             if s is None or name(s) != n:
                 continue
-            count += 1
+            done.append(p)
             if n.endswith("leaves"):
                 blocks[p] = s.replace("persistent=false", "persistent=true") if "persistent" in s else \
                     s[:-1] + ",persistent=true]" if s.endswith("]") else s + "[persistent=true]"
@@ -270,10 +300,12 @@ def mend(build) -> int:
                     if "hanging" in s else s + "[hanging=true]"
             else:
                 del blocks[p]
+                gone.append(p)
                 for q in ((p[0], p[1] + 1, p[2]), (p[0], p[1] - 1, p[2])):
                     if n in TALL and name(blocks.get(q, AIR)) == n:
                         del blocks[q]
-    return count
+                        gone.append(q)
+    return done, gone
 
 
 def troubles(build) -> List[Trouble]:

@@ -76,6 +76,7 @@ Just ask:
 - *"Build a 30-block-tall round deepslate tower with a spiral staircase and a conical roof."*
 - *"A cozy modern house."*
 - *"A fishermen's village by a lake."*
+- *"Turn this slope of my world into a cliff, and make a lake below it."* (give the schematic of the place)
 
 For anything bigger than one building, Claude offers two ways to work and recommends one:
 
@@ -114,6 +115,12 @@ blocks for you, and you adjust its selection with arrows before saying what to d
 "I like it"), and have them done together. The chat with Claude sits beside
 the build, so you never leave the page; hide it when you want room. Undo, redo and
 saving are there too, and your original file is never overwritten. Everything stays on your computer.
+
+### Reshape your land
+
+Copy a piece of your world, open it, select a place and say what you want: a hill, a cliff, a lake, a wider river, a
+gentler slope, a level place to build on. The change joins the land around it with the same grass, sand or rock. Your
+buildings and rivers stay as they are, and trees and flowers follow the ground.
 
 ### Your textures, your game
 

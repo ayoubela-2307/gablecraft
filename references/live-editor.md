@@ -70,6 +70,8 @@ paint.weather(b, "white_wool", ["calcite", "white_concrete", "smooth_stone", "an
 print(s.push("worn plaster on this wall"))      # {"seq": 12, "count": 84, "kept": []}
 ```
 
+   To change the shape of the land in the selection (a hill, a cliff, a lake, a softer slope), see
+   [terraforming.md](terraforming.md).
 4. **One idea, one push**, with a short label: each push is one step in the list of changes, which
    the user can undo. For a big change, push it in stages they can follow.
 5. `push` never overwrites cells the user changed while you were working: they come back in `kept`.

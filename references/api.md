@@ -201,6 +201,18 @@ How to use it all: [nature.md](nature.md).
 `nature.river(b, ground, points_xz, width=5, depth=2, seed=0, decor=True)` — a river along a smooth curve through the points, carved into the terrain at one water level, deeper in the middle, sloping banks, closed ends, reeds and lily pads; updates `ground` (the bed under water) and returns the wet `(x, z)` cells. Call it right after `terrain`. See the [river](recipes/river.md) recipe.
 `nature.pond(b, cx, cz, r, ground, depth=2, seed=0, decor=True)` — carves and fills a pond with a living bank; updates `ground`.
 
+## Changing land that exists (`from mcbuild import land`)
+
+`area`: cells `(x, z)` or `(x, y, z)` (the selection of the editor), or two opposite corners. Each tool updates `ground` and returns the `(x, z)` columns changed. How to choose: [terraforming.md](terraforming.md).
+
+`land.read(b)` — the ground of a build, `{(x, z): y}` under plants and trees, with `.water` (`{(x, z): level}`), `.built` and `.trees`. The tools of `nature` take it as `ground`. Read again after building or after `nature`.
+`land.columns(area, grow=0)` — the set of `(x, z)` columns of an area, `grow` blocks wider on every side.
+`land.hill(b, ground, area, height=8, seed=0, rock=None)` — a natural hill, highest in the middle of the area, nothing at its limits. `rock`: a block spec for steep faces instead of the rock of the place.
+`land.dig(b, ground, area, depth=4, water=False, seed=0, rock=None)` — a hollow; the river beside comes in at its level; `water=True` makes a lake.
+`land.flatten(b, ground, area, y=None, seed=0, rock=None)` — a level place; the slope around it is taken inside the area.
+`land.cliff(b, ground, area, height=None, facing=None, seed=0, rock=None)` — a rock face with ledges looking at `facing`; both are found from the slope when left out.
+`land.smooth(b, ground, area, amount=1.0, steepest=None, seed=0, rock=None)` — gentler land; `steepest=1`: no step higher than a block.
+
 ## Outdoor props (`from mcbuild import props`)
 
 `(x, y, z)` is the first free block above the ground. Where to put them: [nature.md](nature.md).
