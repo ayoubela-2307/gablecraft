@@ -22,7 +22,7 @@ class _Blob(NamedTuple):
     low: float                  # the first free cell above the floor
     high: float                 # free cells from floor to roof
     r: float
-    mouth: bool = False         # may come out in the open
+    mouth: bool = False         # in the open, at the way in
 
 
 class _Rock:
@@ -68,7 +68,7 @@ def cave(b: Build, ground: land.Ground, area: Set[Cell], size: Optional[float], 
     blobs = way + _hall(hall, seed)
     chambers = [hall]
     for k in range(int(min(3, len(rock.free) / 700))):
-        more = _side_chamber(rock, chambers, k, seed)
+        more = _side_chamber(rock, chambers, blobs, k, seed)
         if more:
             blobs += more[0]
             chambers.append(more[1])
@@ -91,9 +91,19 @@ def _hall_height(r: float) -> float:
     return max(5.0, min(11.0, .95 * r + 1))
 
 
+def _under_cover(rock: _Rock, way: List[_Blob]):
+    """This way, in the open at its mouth only. None if it would come out again further on: under a valley, say."""
+    top = lambda p: rock.top((int(round(p.x)), int(round(p.z)))) if (int(round(p.x)), int(round(p.z))) in rock.free else -10 ** 6
+    covered = [top(p) >= p.low + 2.5 for p in way]
+    inside = covered.index(True) if True in covered else len(way)
+    if not all(covered[inside:]) or inside == len(way):
+        return None
+    return way[:inside + 1] + [p._replace(mouth=False) for p in way[inside + 1:]]
+
+
 def _from_a_slope(rock: _Rock, r: float, seed: int):
     """A way in at the foot of a steep place, towards the hall behind it. (blobs of the tunnel, blob of the hall)"""
-    ground, limit, best = rock.ground, rock.limit, None
+    ground, limit, found = rock.ground, rock.limit, []
     for c in sorted(rock.free):
         if limit[c] < 3 or c in rock.trees:
             continue
@@ -112,14 +122,12 @@ def _from_a_slope(rock: _Rock, r: float, seed: int):
                     if low < rock.bottom(h) or ground[c] + 1 - low > .75 * (far - _edge(r)):
                         continue
                     score = min(rise, 12) + min(limit[h], r + 3) - .5 * (ground[c] + 1 - low) - .15 * far + 3 * hash01(c[0], i + 2 * j, c[1], seed + 131)
-                    if best is None or score > best[0]:
-                        best = (score, c, h, low, (i, j))
-    if best is None:
-        return None
-    _, c, h, low, d = best
-    hall = _Blob(h[0], h[1], low, _hall_height(r), r)
-    start = (c[0] - d[0], c[1] - d[1], ground[c] + 1)
-    return _tunnel(start, (h[0], h[1], low), 2.6, 5.0, seed, True, (0, _edge(r))), hall
+                    found.append((score, c, h, low, (i, j)))
+    for _, c, h, low, d in heapq.nlargest(300, found):
+        way = _under_cover(rock, _tunnel((c[0] - d[0], c[1] - d[1], ground[c] + 1), (h[0], h[1], low), 2.6, 5.0, seed, True, (0, _edge(r))))
+        if way:
+            return way, _Blob(h[0], h[1], low, _hall_height(r), r)
+    return None
 
 
 def _from_above(rock: _Rock, r: float, seed: int):
@@ -136,9 +144,10 @@ def _from_above(rock: _Rock, r: float, seed: int):
             down = ground[c] + 1 - low
             if d >= 3 and c not in rock.trees and far >= r + 4 and 0 <= down <= .8 * (far - _edge(r)) and far < 1.6 * down + 1.3 * r + 12:
                 ways.append((far + 6 * hash01(c[0], 2, c[1], seed + 133), c))
-        if ways:
-            c = min(ways)[1]
-            return _tunnel((c[0], c[1], ground[c] + 1), (h[0], h[1], low), 2.4, 4.6, seed, True, (0, _edge(r))), _Blob(h[0], h[1], low, tall, r)
+        for _, c in heapq.nsmallest(40, ways):
+            way = _under_cover(rock, _tunnel((c[0], c[1], ground[c] + 1), (h[0], h[1], low), 2.4, 4.6, seed, True, (0, _edge(r))))
+            if way:
+                return way, _Blob(h[0], h[1], low, tall, r)
     return None
 
 
@@ -168,8 +177,20 @@ def _hall(hall: _Blob, seed: int) -> List[_Blob]:
     return out
 
 
-def _side_chamber(rock: _Rock, chambers: List[_Blob], k: int, seed: int):
-    best = None
+def _meets(way: List[_Blob], others: List[_Blob], start: _Blob) -> bool:
+    """Does this way, once out of the room it starts from, touch another one at another height? The slope of rubble
+    between the two would close it."""
+    for p in way:
+        if math.hypot(p.x - start.x, p.z - start.z) > start.r:
+            for q in others:
+                step = abs(p.low - q.low)
+                if step > 1 and math.hypot(p.x - q.x, p.z - q.z) < 1.2 * (p.r + q.r) + step:
+                    return True
+    return False
+
+
+def _side_chamber(rock: _Rock, chambers: List[_Blob], dug: List[_Blob], k: int, seed: int):
+    found = []
     for q in sorted(rock.free):
         r = 3 + 2.5 * hash01(k, 3, seed, seed + 140)
         if rock.limit[q] < r or (q[0] + q[1]) % 2:
@@ -182,12 +203,12 @@ def _side_chamber(rock: _Rock, chambers: List[_Blob], k: int, seed: int):
         if low + 4 > rock.top(q) or abs(low - h.low) > .7 * gap:
             continue
         score = hash01(q[0], k, q[1], seed + 142) + .02 * min(rock.limit[q], 8)
-        if best is None or score > best[0]:
-            best = (score, _Blob(q[0], q[1], low, min(6.0, rock.top(q) - low + 1), r), h)
-    if best is None:
-        return None
-    _, room, h = best
-    return _tunnel((h.x, h.z, h.low), (room.x, room.z, room.low), 1.9, 4.0, seed + 7 * k + 7, False, (h.r, room.r)) + [room], room
+        found.append((score, _Blob(q[0], q[1], low, min(6.0, rock.top(q) - low + 1), r), h))
+    for _, room, h in heapq.nlargest(60, found):
+        way = _under_cover(rock, _tunnel((h.x, h.z, h.low), (room.x, room.z, room.low), 1.9, 4.0, seed + 7 * k + 7, False, (h.r, room.r)))
+        if way and not _meets(way + [room], [q for q in dug if q is not h], h):
+            return way + [room], room
+    return None
 
 
 def _dig_out(rock: _Rock, blobs: List[_Blob], seed: int):
@@ -217,10 +238,18 @@ def _dig_out(rock: _Rock, blobs: List[_Blob], seed: int):
                 high[c] = max(over, high.get(c, over))
                 if p.mouth:
                     may.add(c)
+    thin = {c for c in low if ground[c] - high[c] < ROOF - 1}
+    mouth, todo = set(), [(int(round(blobs[0].x)), int(round(blobs[0].z)))]           # from the way in, and what follows it
+    while todo:
+        x, z = todo.pop()
+        for c in [(x + i, z + j) for i in range(-3, 4) for j in range(-3, 4)]:
+            if c in thin and c in may and c not in mouth:
+                mouth.add(c)
+                todo.append(c)
     open_ = set()
     for c in list(low):
-        if ground[c] - high[c] < ROOF - 1:
-            if c in may:
+        if c in thin:
+            if c in mouth:
                 open_.add(c)
                 high[c] = max(high[c], ground[c])
             else:
@@ -415,7 +444,7 @@ def arch(b: Build, ground: land.Ground, area: Set[Cell], height: Optional[float]
         for p in t.cells:
             b.blocks.pop(p, None)
     changed = {(p[0], p[2]) for t in gone for p in t.cells}
-    look = land._look(b, ground, free, 12, green=True)
+    look = land._look(b, ground, free, 40 if any(cell(p) in ground.water for p in (curve[0], curve[-1])) else 12, green=True)     # at sea: the coast
     face = land._layers(look, rock, seed)
     green = land._family(look.top) == "soil" and rock is None
     for p in solid:

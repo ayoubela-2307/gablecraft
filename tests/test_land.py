@@ -1,9 +1,11 @@
 """Changing land that is already there: hills, cliffs, hollows, gentle slopes, and the seams around them."""
 import math
 import unittest
+from collections import Counter
 
 import _paths  # noqa: F401  (puts scripts/ on the path)
-from mcbuild import Build, land, light, nature, physics
+from mcbuild import Build, caves, land, light, nature, physics
+from mcbuild.noise import value_noise3
 
 AIR = "minecraft:air"
 SIDE = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -887,6 +889,45 @@ class Cave(Land):
             for y in range(before[(x, z)] - 3, before[(x, z)] + 1):
                 self.assertEqual(b.get(x, y, z), was[(x, y, z)])
 
+    def test_it_opens_at_its_way_in_and_nowhere_else(self):
+        """A valley crosses the hill above it."""
+        for valley in (20, 24):
+            make = lambda: world(lambda x, z: valley if 27 <= z <= 33 else 14 if z < 18 else min(38, 14 + 3 * (z - 18)), 56)
+            for seed in (0, 1, 2, 3):
+                b, was, before, ground, changed, hollow = self.dig(make, seed=seed)
+                self.sound(b, ground, before)
+                moved = {c for c in ground if ground[c] != before[c]}
+                todo, one = [min(moved)], {min(moved)}
+                while todo:
+                    x, z = todo.pop()
+                    near = {(x + i, z + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & moved - one
+                    one |= near
+                    todo += near
+                self.assertEqual(moved, one, (valley, seed))
+                floor, reached = self.reached(b, ground, before, hollow)
+                self.assertGreater(len(reached), .85 * len(floor), (valley, seed))
+
+    def test_no_chamber_is_cut_off(self):
+        """The tunnel of a side chamber met the way in, at another height, and the rubble between them closed it."""
+        flat = lambda seed: world(lambda x, z: 30, 56)
+        bumpy = lambda seed: world(lambda x, z: 28 + int(7 * value_noise3(x, 1, z, 9, seed)), 56)
+        for make, seed in ((flat, 100), (bumpy, 3), (bumpy, 5), (bumpy, 6)):
+            b, was, before, ground, changed, hollow = self.dig(lambda: make(seed), seed=seed)
+            floor, reached = self.reached(b, ground, before, hollow)
+            self.assertGreater(len(reached), .93 * len(floor), seed)
+
+    def test_a_high_place_in_the_tunnel_does_not_come_out(self):
+        b = world(lambda x, z: 30, 56)
+        rock = caves._Rock(b, land.read(b), land.columns(((3, 3), (52, 52))))
+        way = [caves._Blob(x, 24, max(17, 37 - x), 13 if x == 38 else 5, 2.6, True) for x in range(6, 46)]
+        low, high, open_ = caves._dig_out(rock, way, 0)
+        self.assertTrue(open_)
+        self.assertLess(max(x for x, z in open_), 24)
+        self.assertGreaterEqual(high[(38, 24)] - low[(38, 24)], 4)
+        b.fill(40, 21, 25, 40, 30, 25, AIR)                                  # nor does it under a hole in the ground
+        rock = caves._Rock(b, land.read(b), land.columns(((3, 3), (52, 52))))
+        self.assertNotIn((40, 25), caves._dig_out(rock, way, 0)[2])
+
     def test_no_dark_corner(self):
         """Monsters appear at light 0."""
         for lush in (False, True):
@@ -1023,6 +1064,25 @@ class Arch(Land):
         for long in range(20, 50, 3):
             b, was, ground, new = self.raise_(None, shallow, ((6, 24), (6 + long, 36)), seed=long)
             self.assertGreaterEqual(min(y for x, y, z in b.blocks), 0)
+
+    def test_out_at_sea_it_is_as_green_as_the_coast(self):
+        def make(top="grass_block", under="dirt"):
+            b = world(lambda x, z: 20 if z < 14 else 5, 64, "sand", "sand")
+            for x in range(64):
+                for z in range(64):
+                    if z < 14:
+                        b.set(x, 20, z, top)
+                        b.fill(x, 17, z, x, 19, z, under)
+                    else:
+                        b.fill(x, 6, z, x, 14, z, "water")
+            return b
+        tops = lambda b, new: Counter(kind(b, x, max(y for a, y, c in new if (a, c) == (x, z)), z) for x, z in {(p[0], p[2]) for p in new})
+        b, was, ground, new = self.raise_(14, make, ((6, 40), (57, 58)))
+        seen = tops(b, new)
+        self.assertGreater(seen["grass_block"], 40)
+        self.assertFalse(seen["sand"])
+        b, was, ground, new = self.raise_(14, lambda: make("sand", "sand"), ((6, 40), (57, 58)))
+        self.assertFalse(tops(b, new)["grass_block"])                        # and off a desert it stays bare
 
     def test_no_sea_plant_is_cut_in_two(self):
         def make():

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1 (2026-12-22)
+
+- An arch out at sea is as green as the coast nearby; it was covered with sand.
+- A cave opens at its way in and nowhere else: its tunnel could cut a trench through a small valley above it.
+- Every side chamber of a cave can be reached on foot: a tunnel that met the way in at another height was closed by rubble.
+
 ## 0.12.0 (2026-12-22)
 
 - **Canyons** (`land.canyon`): a gorge that winds, with walls in steps, level beds of rock (terracotta in red sand), a floor
