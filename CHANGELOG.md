@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 (2026-12-22)
+
+- **Terraforming** (`land`, with a guide): change land that is already there. Hills, hollows, lakes, bays, cliffs, level
+  places and gentler slopes, in an area given by hand or selected in the 3D editor. The change joins the land around it;
+  buildings, cellars and rivers stay as they are, trees and flowers follow the ground, and water does not spill.
+- `physics.mend` removes a whole curtain of vines when its wall is gone, not only the first one.
+
 ## 0.9.1 (2026-12-22)
 
 - **Fix: a save in the 3D editor could replace the user's original.** When the file was opened from the game's own schematics folder,

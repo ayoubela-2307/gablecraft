@@ -1,6 +1,6 @@
 ---
 name: gablecraft
-description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, and a live 3D editor in the browser where the user and Claude edit the same build. Use when the user asks for a Minecraft build, schematic, structure or map piece, wants a .schem, .litematic or .nbt file, or wants to open, view in 3D, edit, convert, render or improve an existing one.
+description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, and a live 3D editor in the browser where the user and Claude edit the same build. Use when the user asks for a Minecraft build, schematic, structure or map piece, wants a .schem, .litematic or .nbt file, or wants to open, view in 3D, edit, terraform, convert, render or improve an existing one.
 ---
 
 # Gablecraft: Minecraft builds that look good
@@ -165,6 +165,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - The user's textures, formats and folders, changing their builds: [references/user-setup.md](references/user-setup.md)
 - The live 3D editor: [references/live-editor.md](references/live-editor.md)
 - Trees, woods, ground and outdoor details: [references/nature.md](references/nature.md)
+- Terraforming, changing land that is already there (hills, cliffs, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
 - Learning from real schematics: [references/studying-builds.md](references/studying-builds.md)
 

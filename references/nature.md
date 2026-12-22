@@ -55,6 +55,8 @@ in view at once, dense behind the building, open in front.
 
 ## Ground
 
+To change land that already exists (a piece of the user's world), see [terraforming.md](terraforming.md).
+
 - **Trails** (`nature.trail`): curved, 2–3 wide, trodden in the middle (`dirt_path`), frayed into the grass at the rim through
   coarse dirt. A path goes **from a door to a place**, around obstacles, not across them. Do not alternate blocks
   like a chessboard: colours must move in patches.
