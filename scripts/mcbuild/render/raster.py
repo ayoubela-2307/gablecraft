@@ -52,6 +52,8 @@ def _projector(camera: str):
 
 def _face_geometry(box: Box, face: str):
     """(origin, edge A, edge B, (u0, v0, u1, v1)) in block units / texture units 0..16."""
+    if box.geo:
+        return box.geo
     x0, y0, z0 = box.frm
     x1, y1, z1 = box.to
     dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
@@ -135,6 +137,13 @@ def render(build: Build, path: str, view: str = "sw", scale: int = 8, pack: Opti
         for cy in (y0, y0 + sy):
             for cz in (z0, z0 + sz):
                 u, v, _ = project(cx, cy, cz)
+                us.append(u)
+                vs.append(v)
+    for bx, by, bz, box, *_ in jobs:                 # a banner is taller than its block
+        if box.geo:
+            o, a, b, _ = box.geo
+            for s, t in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                u, v, _ = project(*(c + (o[i] + s * a[i] + t * b[i]) / 16 for i, c in enumerate((bx, by, bz))))
                 us.append(u)
                 vs.append(v)
     umin, vmax = min(us), max(vs)

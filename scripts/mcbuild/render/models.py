@@ -9,12 +9,13 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from ..blockstate import parse_state
+from . import chests, entities
 from .textures import TextureChain
 
 FACES = ("up", "down", "north", "south", "east", "west")
 SIDES = ("north", "south", "east", "west")
 CCW = {"north": "west", "west": "south", "south": "east", "east": "north"}
-AIRS = {"air", "cave_air", "void_air", "structure_void", "barrier", "light"}
+AIRS = {"air", "cave_air", "void_air", "structure_void", "barrier", "light", "moving_piston"}
 
 # Hand-written texture choices that the generic rules get wrong.
 TEXTURE_OVERRIDES: Dict[str, Dict[str, str]] = {
@@ -69,12 +70,13 @@ SPIKES = {"icicle", "pointed_dripstone", "sulfur_spike", "ice_crystal"}
 
 class Box:
     def __init__(self, frm, to, faces: Dict[str, str], tint: Optional[Dict[str, tuple]] = None,
-                 rot: Optional[Dict[str, int]] = None):
+                 rot: Optional[Dict[str, int]] = None, geo=None):
         self.frm: Tuple[float, float, float] = tuple(frm)
         self.to: Tuple[float, float, float] = tuple(to)
         self.faces = faces
         self.tint = tint or None
         self.rot: Dict[str, int] = rot or {}       # face -> quarter turns of the texture
+        self.geo = geo                             # one slanted face: (corner, edge, edge, texture area)
 
     def __repr__(self):
         return f"Box({self.frm}->{self.to}, {self.faces})"
@@ -268,6 +270,14 @@ def _thin_by_side(side: str, thickness: float):
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
+def _quarters(frm, to, turns: int):
+    """A box turned clockwise around the middle of the block."""
+    (x0, y0, z0), (x1, y1, z1) = frm, to
+    for _ in range(turns):
+        x0, z0, x1, z1 = 16 - z1, x0, 16 - z0, x1
+    return (x0, y0, z0), (x1, y1, z1)
+
+
 def _furniture(short: str, props: Dict[str, str], chain: TextureChain) -> Optional[List[Box]]:
     """Furniture that is not a cube; None when the block is something else or has no texture."""
     def boxes(*parts):
@@ -292,10 +302,14 @@ def _furniture(short: str, props: Dict[str, str], chain: TextureChain) -> Option
         a[1], b[1], a[wide], b[wide] = y0, y1, x0, x1
         return tuple(a), tuple(b)
     copper = re.fullmatch(r"(?:waxed_)?((?:exposed_|weathered_|oxidized_)?copper)_(chest|golem_statue)", short)
-    if copper:
-        metal = [copper.group(1), copper.group(1) + "_block", "copper_block"]
-        size = ((1, 0, 1), (15, 14, 15)) if copper.group(2) == "chest" else ((4, 0, 4), (12, 14, 12))
-        return boxes((*size, metal))
+    metal = [copper.group(1), copper.group(1) + "_block", "copper_block"] if copper else []
+    if copper and copper.group(2) == "golem_statue":
+        return boxes(((4, 0, 4), (12, 14, 12), metal))
+    if short.endswith("chest"):
+        return chests.boxes(short, props, chain, {
+            "ender_chest": (["obsidian"], ["crying_obsidian", "black_concrete"], ["emerald_block", "lime_wool"]),
+            "trapped_chest": (planks, ["dark_oak_planks"], ["redstone_block", "red_wool"]),
+        }.get(short, (metal or planks, ["dark_oak_planks"], iron[2:] + ["stone"])))
     if short.endswith(("_skull", "_head")) and short != "piston_head":
         look = next(t for k, t in SKULLS if k in short)
         if "_wall_" in short:
@@ -318,9 +332,6 @@ def _furniture(short: str, props: Dict[str, str], chain: TextureChain) -> Option
         return boxes((*against(10, 4, 6), [short.replace("_wall_fan", "_block")]))
     if short == "cocoa":
         return boxes((*against(8, 3, 12, 4, 12), ["cocoa_stage2", "jungle_log", "brown_terracotta"]))
-    if short in ("chest", "trapped_chest", "ender_chest"):
-        wood = ["obsidian"] if short == "ender_chest" else planks
-        return boxes(((1, 0, 1), (15, 14, 15), wood))
     if short.endswith("candle"):
         n = int(props.get("candles", "1"))
         spots = ((7, 7, 6), (4, 8, 5), (9, 5, 4), (8, 10, 3))[:n]
@@ -335,8 +346,30 @@ def _furniture(short: str, props: Dict[str, str], chain: TextureChain) -> Option
         return boxes(((0, 0, 0), (16, 9, 16), ["stonecutter_side", "smooth_stone", "stone"]))
     if short == "lectern":
         wood = ["lectern_base", "lectern_sides"] + planks
-        return boxes(((0, 0, 0), (16, 2, 16), wood), ((4, 2, 4), (12, 13, 12), wood),
+        desk = boxes(((0, 0, 0), (16, 2, 16), wood), ((4, 2, 4), (12, 13, 12), wood),
                      ((1, 13, 2), (15, 16, 14), ["lectern_top"] + planks))
+        return desk and desk + entities.extras(short, props, chain)
+    if short == "bell":
+        bar, post, hold = ["dark_oak_planks", "oak_planks"], ["stone"], props.get("attachment", "floor")
+        frame = {"floor": [((2, 13, 7), (14, 15, 9), bar), ((0, 0, 6), (2, 16, 10), post), ((14, 0, 6), (16, 16, 10), post)],
+                 "ceiling": [((7, 13, 7), (9, 16, 9), bar)], "double_wall": [((0, 13, 7), (16, 15, 9), bar)],
+                 "single_wall": [((3, 13, 7), (16, 15, 9), bar)]}.get(hold, [])
+        turns = {"north": 0, "east": 1, "south": 2, "west": 3}.get(props.get("facing"), 0) - (hold.endswith("wall"))
+        frame = [(*_quarters(a, b, turns % 4), tex) for a, b, tex in frame]
+        gold = ["gold_block"]
+        real = entities.extras(short, props, chain)
+        metal = [] if real else [((4, 4, 4), (12, 6, 12), gold), ((5, 6, 5), (11, 13, 11), gold)]
+        hung = boxes(*frame, *metal)
+        return hung and hung + real
+    if short == "enchanting_table" and _has(chain, "enchanting_table_top") and _has(chain, "enchanting_table_side"):
+        under = "enchanting_table_bottom" if _has(chain, "enchanting_table_bottom") else "obsidian"
+        faces = {**_faces_all("enchanting_table_side"), "up": "block/enchanting_table_top", "down": "block/" + under}
+        return [Box((0, 0, 0), (16, 12, 16), faces)] + entities.extras(short, props, chain)
+    if short == "conduit":
+        return boxes(((5, 5, 5), (11, 11, 11), ["conduit", "prismarine"]))
+    if short in ("end_portal", "end_gateway"):
+        low, high = (6, 12) if short == "end_portal" else (0, 16)
+        return boxes(((0, low, 0), (16, high, 16), ["black_concrete", "obsidian"]))
     if short.endswith("anvil"):
         top = ((3, 10, 0), (13, 16, 16)) if x_wide else ((0, 10, 3), (16, 16, 13))
         return boxes(((2, 0, 2), (14, 4, 14), ["anvil"] + iron), ((5, 4, 5), (11, 10, 11), ["anvil"] + iron),
@@ -357,6 +390,11 @@ def model_for(state: str, chain: TextureChain) -> Optional[List[Box]]:
         return []
     if namespace != "minecraft":
         return None
+    if short == "bubble_column":
+        short, props = "water", {}
+    drawn_apart = entities.boxes(short, props, chain)
+    if drawn_apart:
+        return drawn_apart
 
     if short.endswith("_stairs"):
         tex = _material(short, chain)
@@ -511,8 +549,13 @@ def model_for(state: str, chain: TextureChain) -> Optional[List[Box]]:
         tex = _first(chain, [short])
         return [_box((0, 0, 0), (16, 0.5, 16), tex, chain)] if tex else None
     if short == "heavy_core":
-        tex = _first(chain, ["iron_block", "polished_deepslate"])
-        return [_box((4, 0, 4), (12, 8, 12), tex, chain)] if tex else None
+        from .raster import _face_geometry
+        core = Box((4, 0, 4), (12, 8, 12), _faces_all("heavy_core"))
+        if not _has(chain, "heavy_core"):
+            return None
+        part = {"up": (0, 0, 8, 8), "down": (8, 0, 16, 8)}         # its sides share one texture
+        return [Box(core.frm, core.to, {f: core.faces[f]}, geo=(*_face_geometry(core, f)[:3], part.get(f, (0, 8, 8, 16))))
+                for f in FACES]
     if short in ("wheat", "carrots", "potatoes", "beetroots"):
         age = int(props.get("age", "7" if short != "beetroots" else "3"))
         stage = age if short in ("wheat", "beetroots") else (0, 0, 1, 1, 2, 2, 2, 3)[min(age, 7)]

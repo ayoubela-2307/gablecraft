@@ -32,6 +32,7 @@ class Session:
 
     def __init__(self, build: Build, chain: Optional[TextureChain] = None, path: Optional[str] = None,
                  copy_to: Optional[str] = None, version: Optional[str] = None, notes=()):
+        from ..workflow import shared_folder
         self.build = build
         self.chain = chain or TextureChain()
         self.path, self.copy_to, self.version, self.notes = path, copy_to, version, list(notes)
@@ -50,7 +51,9 @@ class Session:
         self.saved_seq, self.saved_to = 0, None
         self._kept_seq, self._kept = 0, None         # last automatic copy
         self._ours = {path} if path else set()       # files this session may replace...
-        self._written = {digest(path)} if path else set()   # ...and every content it knows as its own
+        # ...and every content it knows as its own. Not that of a file from elsewhere: in the game's folder,
+        # the copy made at each save would take the place of the user's original.
+        self._written = {digest(path)} if path and _same(os.path.dirname(path), shared_folder()) else set()
         self.states: List[str] = [AIR]
         self.state_index: Dict[str, int] = {AIR: 0}
         self.models: List[dict] = [{"q": [], "solid": 0}]
@@ -84,6 +87,7 @@ class Session:
             [q["pos"], [round(u, 4) for u in q["uv"]], self._texture(q["tex"]), q["tint"], q["face"], q["cull"]]
             for q in d["quads"]]}
         s = short(state)
+        s = "water" if s == "bubble_column" else s
         if s in ("water", "lava"):
             m["fluid"] = 1
         if s in ("water", "lava") or s.endswith(("glass", "glass_pane", "ice", "slime_block", "honey_block")):

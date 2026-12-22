@@ -7,6 +7,7 @@ import zipfile
 from typing import Dict, Optional, Tuple
 
 from ..env import variable
+from . import chests, entities
 from .png import read_png
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -227,6 +228,7 @@ class TextureChain:
                     fallback_colors = json.load(f)
         self.fallback = fallback_colors
         self._cache: Dict[str, Optional[Texture]] = {}
+        self.sheets: Dict[str, Optional[tuple]] = {}         # the pictures of block entities, whole
         self._where: Dict[str, int] = {}
         self._real: Dict[str, str] = {}
         self._variants: Dict[str, list] = {}
@@ -235,6 +237,10 @@ class TextureChain:
     def get(self, name: str) -> Optional[Texture]:
         """Texture like 'block/oak_planks', or None if no source has it.
         Packs made for older versions are searched under the old name too."""
+        if name not in self._cache and name.startswith(chests.PREFIX):
+            self._cache[name] = chests.texture(name, self.sources)
+        if name not in self._cache and name.startswith(entities.PREFIX):
+            self._cache[name] = entities.texture(name, self)
         if name not in self._cache:
             tex = None
             for i, src in enumerate(self.sources):

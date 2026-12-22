@@ -7,6 +7,7 @@ import math
 from typing import Dict, List, Optional
 
 from ..blockstate import AIR, parse_state
+from . import entities
 from .models import GRASS_TINT, Box, _tint_for, model_for
 from .raster import _face_geometry
 from .textures import TextureChain
@@ -30,7 +31,12 @@ def quads_for(state: str, chain: TextureChain) -> Dict:
     "solid": bit mask of the sides that fully hide the neighbour}."""
     if state == AIR:
         return {"quads": [], "solid": 0}
-    quads = _official(state, chain) or _simple(state, chain)
+    quads = _official(state, chain)
+    if quads:
+        name, props = parse_state(state)
+        quads += _box_quads(entities.extras(name.partition(":")[2], props, chain), chain)
+    else:
+        quads = _simple(state, chain)
     solid = 0
     for q in quads:
         if q["cull"] >= 0 and not solid >> q["cull"] & 1 and _covers(q) and _opaque(q["tex"], chain):
@@ -77,6 +83,10 @@ def _simple(state: str, chain: TextureChain) -> List[dict]:
     if boxes is None:                                # no texture anywhere: a flat colour
         flat = chain.color_for_block(state.partition("[")[0])
         boxes = [Box((0, 0, 0), (16, 16, 16), {f: "" for f in FACES}, {f: flat for f in FACES})]
+    return _box_quads(boxes, chain)
+
+
+def _box_quads(boxes: List[Box], chain: TextureChain) -> List[dict]:
     out = []
     for box in boxes:
         for side, face in enumerate(FACES):
@@ -158,9 +168,9 @@ def _texture(ref, textures) -> Optional[str]:
     for _ in range(12):
         if not isinstance(ref, str):
             return None
-        if not ref.startswith("#"):
+        if not ref.startswith("#") and ref not in textures:
             return ref.partition(":")[2] or ref
-        ref = textures.get(ref[1:])
+        ref = textures.get(ref.lstrip("#"))          # some models leave the # out
     return None
 
 
