@@ -229,6 +229,15 @@ class Ground(unittest.TestCase):
         nature.trail(b, [(-11, 0), (11, 0)], ground, 3)
         self.assertEqual(b.get(0, 0, 0), "minecraft:stone_bricks")
 
+    def test_boulders_leave_a_path_clean(self):
+        for seed in range(6):
+            b = Build("t")
+            b.fill(0, 0, 0, 20, 0, 20, "grass_block")
+            b.fill(0, 0, 7, 20, 0, 8, "dirt_path")
+            nature.boulders(b, 10, 11, {(x, z): 0 for x in range(21) for z in range(21)}, 2, seed=seed)
+            self.assertEqual([], [str(t.message) for t in physics.troubles(b)])
+            self.assertFalse([(x, z) for x in range(21) for z in (7, 8) if b.get(x, 0, z) == "minecraft:dirt_path" and "button" in b.get(x, 1, z)])
+
     def test_boulders_rest_on_the_ground(self):
         for seed in range(6):
             b, ground = plot(12, 2)
@@ -348,6 +357,49 @@ class Props(unittest.TestCase):
                     lambda: props.bench(Build(), 0, 0, 0, facing="up"), lambda: props.garden_bed(Build(), 0, 0, 2, 2, 0)):
             with self.assertRaises(ValueError):
                 bad()
+
+
+class WaterWheel(unittest.TestCase):
+    def plot(self):
+        b = Build("t")
+        b.fill(-9, -4, -9, 9, 0, 9, "stone")
+        b.fill(-9, -2, -9, 9, 0, 9, "water")
+        return b
+
+    def test_it_is_round_and_turns_on_its_axle(self):
+        for axis in "xz":
+            b = Build("t")
+            self.assertGreater(props.water_wheel(b, 0, 10, 0, 4, axis), 60)
+            at = (lambda i, y, k: b.get(i, y, k)) if axis == "x" else (lambda i, y, k: b.get(k, y, i))
+            for i in (-1, 0, 1):
+                self.assertIn(f"axis={axis}", at(i, 10, 0))
+            for i in (-1, 1):
+                for y, k in ((14, 0), (6, 0), (10, 4), (10, -4)):
+                    self.assertIn("planks", at(i, y, k))
+            self.assertEqual({p[1] for p, s in b}, set(range(6, 15)))
+            self.assertEqual(sum(1 for p, s in b if p[0 if axis == "x" else 2] == -1), sum(1 for p, s in b if p[0 if axis == "x" else 2] == 1))
+
+    def test_its_foot_stands_in_the_water_without_a_hole(self):
+        b = self.plot()
+        props.water_wheel(b, 0, 3, 0, 4, "z")
+        under = [(p, s) for p, s in b if p[1] == 0 and ("fence" in s or "slab" in s or "stairs" in s)]
+        self.assertTrue(under)
+        self.assertEqual([p for p, s in under if "waterlogged=true" not in s], [])
+        self.assertEqual([p for p, s in b if p[1] > 0 and "waterlogged=true" in s], [])
+        self.assertEqual([str(t.message) for t in physics.troubles(b)], [])
+
+    def test_the_shaft_goes_into_the_mill(self):
+        b = self.plot()
+        b.fill(4, 1, -4, 4, 8, 4, "stone_bricks")
+        props.water_wheel(b, 0, 3, 0, 4, "x", shaft=4)
+        for x in range(2, 5):
+            self.assertIn("_log[axis=x]", b.get(x, 3, 0))
+        self.assertEqual(b.get(4, 4, 0), "minecraft:stone_bricks")
+
+    def test_it_says_what_is_wrong(self):
+        for bad in (dict(axis="y"), dict(radius=2), dict(width=1)):
+            with self.assertRaises(ValueError):
+                props.water_wheel(Build("t"), 0, 5, 0, **bad)
 
 
 class Deterministic(unittest.TestCase):

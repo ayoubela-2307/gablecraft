@@ -198,7 +198,7 @@ How to use it all: [nature.md](nature.md).
 `nature.icicles(b, x, y, z, length, up=False, kind='icicle')` — one icicle (or `"pointed_dripstone"`, `"sulfur_spike"`) from `(x, y, z)` down, with the right shape at each level; stops at what is in its way.
 `nature.undergrowth(b, ground, density=0.25, flowers=('oxeye_daisy', 'cornflower', 'poppy'), seed=0, keep=())` — grass, ferns, flowers and low bushes in drifts, denser at the foot of walls. `keep`: `(x, z)` cells left bare. Call it last.
 `nature.path(b, points_xz, width, spec=None, ground=None, y=None)` — paving with its own `spec` and an exact width; without a `spec` on natural ground it is a `trail`.
-`nature.river(b, ground, points_xz, width=5, depth=2, seed=0, decor=True)` — a river along a smooth curve through the points, carved into the terrain at one water level, deeper in the middle, sloping banks, closed ends, reeds and lily pads; updates `ground` (the bed under water) and returns the wet `(x, z)` cells. Call it right after `terrain`. See the [river](recipes/river.md) recipe.
+`nature.river(b, ground, points_xz, width=5, depth=2, seed=0, decor=True)` — a river along a smooth curve through the points, carved into the terrain at one water level, deeper in the middle, sloping banks, closed ends, reeds and lily pads; updates `ground` (the bed under water) and returns the wet `(x, z)` cells. Call it right after `terrain`. With the ground of `land.read`, a river that starts or ends in a lake or a pool takes its level and joins it. See the [river](recipes/river.md) recipe.
 `nature.pond(b, cx, cz, r, ground, depth=2, seed=0, decor=True)` — carves and fills a pond with a living bank; updates `ground`.
 
 ## Changing land that exists (`from mcbuild import land`)
@@ -235,6 +235,7 @@ How to use it all: [nature.md](nature.md).
 `props.fence_line(b, points_xz, ground, wood='spruce', posts=5, worn=0.08, gates=(), seed=0)` — follows the ground.
 `props.campfire_ring(b, x, y, z, wood='spruce', seed=0)`
 `props.scarecrow(b, x, y, z, facing='south')`
+`props.water_wheel(b, x, y, z, radius=4, axis='x', width=3, shaft=0, wood='spruce', hub='dark_oak')` — the wheel of a water mill, its hub at `(x, y, z)`: rims, spokes, boards between them. `axis` is the way of its axle; put the hub `radius` - 1 above the top layer of the water; `shaft` is how far the axle goes towards the mill (negative: west or north).
 `props.boat(b, x, y, z, facing='east', kind='row', wood='spruce', paint='spruce', sail='white_wool', raised=True, gear=True)` — a boat afloat: `(x, z)` the middle of its stern, `y` the top layer of the water, the bow towards `facing`. `kind="row"`: 6 long, 3 wide; `"sail"`: 13 long (15 with the bowsprit), 5 wide, a mast 12 high, a keel one block under the water. `paint`: the wood family of the gunwale (`mangrove` red, `warped` teal, `cherry` pink, `bamboo` yellow). Leave a free block between hulls, piles and quays.
 
 ## Composition (`from mcbuild import compose`)

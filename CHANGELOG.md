@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 (2026-12-23)
+
+- New example, `waterfall_manor.py`: a manor below a waterfall, on land made with the terraforming tools (mountain, waterfall, river, lake), with a
+  water mill, a stone bridge, a garden and a jetty. Every room and path was walked through in the real game.
+- `props.water_wheel`: the wheel of a water mill, with its rims, spokes, boards and axle.
+- `nature.river` joins the lake or the pool where it starts or ends, at the same level (with the ground of `land.read`).
+- The pebbles of `nature.boulders` and of river banks stay off the paths, where they would drop.
+
 ## 0.13.0 (2026-12-23)
 
 - **Waterfalls**: `land.waterfall` makes a curved cliff with level beds of rock, a stream that drops from it straight into a pool, and a gentle

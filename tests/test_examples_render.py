@@ -11,7 +11,7 @@ EXAMPLES = ("medieval_house", "deepslate_tower", "giant_tree")          # small 
 GALLERY = ("deepslate_tower", "medieval_house", "stone_bridge", "japanese_pagoda", "fishing_village",
            "giant_tree", "castle_on_hill", "modern_house", "alpine_chalet",
            "nordic_longhouse", "desert_house", "japanese_house", "forest_cottage",
-           "coaching_inn", "windmill_farm", "wizard_cliff", "paris_corner")
+           "coaching_inn", "windmill_farm", "wizard_cliff", "paris_corner", "waterfall_manor")
 
 
 def load(name, folder):

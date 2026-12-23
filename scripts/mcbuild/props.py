@@ -3,6 +3,7 @@ gardens, woodpiles. A few, placed where they are used, do more for a scene than 
 
 (x, y, z) is always the first free block above the ground. `ground` is the dict terrain() returns.
 """
+import math
 from typing import Dict, Optional
 
 from .build import Build
@@ -371,6 +372,46 @@ def _sailboat(wood, paint, sail, raised, gear) -> Build:
     else:
         b.fill(2, 5, 0, 6, 5, 0, sail)                         # furled on the boom
     return b
+
+
+def water_wheel(b: Build, x: int, y: int, z: int, radius: int = 4, axis: str = "x", width: int = 3, shaft: int = 0, wood: str = "spruce", hub: str = "dark_oak") -> int:
+    """The wheel of a water mill, upright, with (x, y, z) in the middle of its hub. It turns around `axis`, so for "x" it
+    stands along z, like the river that drives it. Two rims (or more: `width`) on spokes, and boards between them.
+    Put the middle `radius` - 1 above the top layer of the water: the foot then dips into it, and what stands in water
+    is waterlogged. shaft: how far the axle goes from the middle to the mill, east or south (negative: west or north)."""
+    _check(axis, ("x", "z"), "axis")
+    if radius < 3 or width < 2:
+        raise ValueError("a water wheel needs a radius of 3 or more and a width of 2 or more")
+    fam, count = family(wood), 0
+
+    def put(i, dy, k, block, log=False):
+        nonlocal count
+        at = (x + i, y + dy, z + k) if axis == "x" else (x + k, y + dy, z + i)
+        if not log and b.get(*at).partition("[")[0] not in ("minecraft:air", "minecraft:water"):
+            return                                                    # the wall of the mill, the bank
+        if b.get(*at).startswith("minecraft:water") and not log and "planks" not in block:
+            block = block[:-1] + ",waterlogged=true]" if block.endswith("]") else block + "[waterlogged=true]"
+        b.set(*at, block)
+        count += 1
+
+    first = -((width - 1) // 2)
+    layers = range(first, first + width)
+    for dy in range(-radius, radius + 1):
+        for k in range(-radius, radius + 1):
+            d = math.hypot(dy, k)
+            rim, spoke = abs(d - radius) < 0.5, d < radius and (dy == 0 or k == 0 or abs(dy) == abs(k))
+            for i in layers:
+                if i in (layers[0], layers[-1]):
+                    if rim:
+                        put(i, dy, k, fam.planks)
+                    elif spoke and d:
+                        put(i, dy, k, fam.fence)
+                elif rim and (dy + k) % 2 == 0:
+                    put(i, dy, k, f"{fam.slab}[type={'top' if dy > 0 else 'bottom'}]")
+    axle = f"stripped_{hub}_log[axis={axis}]"
+    for i in range(min(layers[0], shaft), max(layers[-1], shaft) + 1):
+        put(i, 0, 0, axle, log=True)
+    return count
 
 
 def boat(b: Build, x: int, y: int, z: int, facing: str = "east", kind: str = "row", wood: str = "spruce",

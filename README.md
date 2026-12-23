@@ -123,6 +123,10 @@ rock arch, a cliff, a lake, a wider river, a gentler slope, a level place to bui
 around it with the same grass, sand or rock. Your buildings and rivers stay as they are, and trees and flowers follow
 the ground.
 
+<p align="center"><img src="docs/gallery/waterfall_manor_se.png" alt="A manor below a waterfall, at the foot of a snowy mountain"><br>
+<sub>“A manor below a waterfall, at the foot of a snowy mountain.” The mountain, the fall, the river and the lake come from these tools
+(<a href="examples/gallery/waterfall_manor.py">script</a>, drawn with the bundled free textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
