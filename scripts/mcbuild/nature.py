@@ -131,6 +131,11 @@ def rock(b: Build, cx: float, cy: float, cz: float, size: float, seed: int = 0, 
     return len(cells)
 
 
+def _worn(b, x, y, z) -> bool:
+    """A path or a field: walked on or worked, and too low for a pebble to hold on it."""
+    return b.get(x, y, z).partition("[")[0][10:] in ("dirt_path", "farmland")
+
+
 def boulders(b: Build, x: int, z: int, ground: Dict, size: float = 2.0, n: int = 3, seed: int = 0, palette=None) -> int:
     """A group of rocks as nature leaves them: a big one half buried, smaller ones beside it, pebbles
     and ferns at the foot. Rocks of one scene should share the same palette."""
@@ -148,7 +153,7 @@ def boulders(b: Build, x: int, z: int, ground: Dict, size: float = 2.0, n: int =
     near = [(cx, cz) for cx in range(int(x - size * 2.5) - 1, int(x + size * 2.5) + 2) for cz in range(int(z - size * 2.5) - 1, int(z + size * 2.5) + 2)]
     for cx, cz in near:
         y = ground.get((cx, cz))
-        if y is None or not _is_air(b, cx, y + 1, cz) or _is_air(b, cx, y, cz):
+        if y is None or not _is_air(b, cx, y + 1, cz) or _is_air(b, cx, y, cz) or _worn(b, cx, y, cz):
             continue
         touching = any(b.get(cx + dx, y + 1, cz + dz) != "minecraft:air" and not _is_plant(b.get(cx + dx, y + 1, cz + dz))
                        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
@@ -339,7 +344,8 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
     length (one block under the lowest ground beside it), deeper in the middle, banks that slope up from a
     shore at water level, ends closed by the bank. Updates `ground` (the bed under water) and returns the wet
     (x, z) cells. decor: reeds, lily pads, seagrass and pebbles. Call it right after terrain(); start and end
-    it inside the terrain, or at its edge where the build will meet other water."""
+    it inside the terrain, or at its edge where the build will meet other water. With the ground of land.read, a
+    river that starts or ends in a lake or a pool takes its level and joins it."""
     if width < 2:
         raise ValueError("a river is at least 2 wide (use cascade for a stream)")
     if len(points_xz) < 2:
@@ -359,11 +365,21 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
         return set()
     sides = ((1, 0), (-1, 0), (0, 1), (0, -1))
     wet = {c for c, (d, h) in near.items() if d <= h and all((c[0] + dx, c[1] + dz) in ground for dx, dz in sides)}
-    level = min(ground[c] for c in near) - 1
+    there = getattr(ground, "water", {})             # lakes and pools the ground knows of
+    joined = {there[c] for c in wet if c in there}
+    level = min(joined) if joined else min([ground[c] for c in near if c not in there] or [ground[c] for c in near]) - 1
+    held = {}                                        # the bank of a water that stands higher
+    for c in near:
+        high = max((there.get((c[0] + dx, c[1] + dz), level) for dx, dz in sides), default=level)
+        if c not in there and high > level:
+            held[c] = high
+    wet -= held.keys()
     bed = Material([("sand", 3), ("gravel", 2), ("clay", 1), ("dirt", 1)], scale=3.0, seed=seed)
     shore_mat = Material([("sand", 2), ("gravel", 1), ("mud", 1), ("coarse_dirt", 1), ("grass_block", 2)], scale=2.5, seed=seed + 1)
     for (x, z), (d, h) in near.items():
         old = ground[(x, z)]
+        if (x, z) in there:
+            continue
         if (x, z) in wet:
             t = d / max(h, 0.5)
             bottom = level - max(1, int(round(depth * (1 - t * t))))
@@ -376,7 +392,7 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
                 b.blocks[(x, bottom - 1, z)] = "minecraft:dirt"
             ground[(x, z)] = bottom
         else:
-            top = max(level, min(old, level + int((d - h) * 1.2)))
+            top = max(level, held.get((x, z), level), min(old, level + int((d - h) * 1.2)))
             for yy in range(top + 1, old + 1):
                 b.blocks[(x, yy, z)] = "minecraft:air"
             if top < old or d - h < 1.6:
@@ -385,8 +401,10 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
                 b.blocks[(x, top - 1, z)] = "minecraft:dirt"
             ground[(x, z)] = top
     if decor:
-        shore = [c for c in near if c not in wet and any((c[0] + i, c[1] + j) in wet for i in (-1, 0, 1) for j in (-1, 0, 1))]
-        _pond_life(b, sorted(wet), shore, ground, level, seed)
+        shore = [c for c in near if c not in wet and c not in there and any((c[0] + i, c[1] + j) in wet for i in (-1, 0, 1) for j in (-1, 0, 1))]
+        _pond_life(b, sorted(wet - there.keys()), shore, ground, level, seed)
+    if hasattr(ground, "water"):
+        ground.water.update({c: level for c in wet if c not in there})
     return wet
 
 
@@ -411,7 +429,7 @@ def _pond_life(b: Build, pond_cells, shore, ground: Dict, wl: int, seed: int) ->
             for k in range(1 + int(hash01(x, 3, z, seed) * 3)):
                 b.set(x, y + 1 + k, z, "sugar_cane")
                 count += 1
-        elif v > 0.93:
+        elif v > 0.93 and not _worn(b, x, y, z):
             b.set(x, y + 1, z, "mossy_cobblestone" if v > 0.965 else "stone_button[face=floor,facing=north]")
             count += 1
     return count

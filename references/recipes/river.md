@@ -7,7 +7,7 @@ rowing boat. Use it as the setting of a mill, a village or a castle, or with the
 ## Steps
 
 1. **Valley:** a `heightmap` that rises gently away from the river's course, with a little noise, so the river sits in the low ground.
-2. **River:** `nature.river(b, ground, points, width, depth)` right after `terrain`: a smooth curve through 4 to 6 points, 5 to 9 wide. It keeps one water level, slopes its banks and closes its ends; it updates `ground` and returns the wet cells.
+2. **River:** `nature.river(b, ground, points, width, depth)` right after `terrain`: a smooth curve through 4 to 6 points, 5 to 9 wide. It keeps one water level, slopes its banks and closes its ends; it updates `ground` and returns the wet cells. To run from a pool or into a lake, start or end it there and give it the ground of `land.read`: it joins their water.
 3. **Crossings:** a footbridge where the river is straight (deck one block above the water, posts every 3 blocks down to the bed, rails along both sides, open at the ends), and a ford of stones in a shallow stretch.
 4. **Landing stage:** a short deck on posts out from one bank, a rowing boat moored beside it (`props.boat`), with water all round the hull.
 5. **Paths:** a `trail` from each end of the bridge into the meadow.
@@ -105,7 +105,7 @@ def build(width=7, length=80, seed=0, wood="spruce"):
 
 ## Variations
 
-- **Mill stream:** cut a straight leat off the river with a second, narrower `nature.river` (width 3) whose ends meet the river, and put a waterwheel where it rejoins.
+- **Mill stream:** cut a straight leat off the river with a second, narrower `nature.river` (width 3) whose ends meet the river, and put a wheel (`props.water_wheel`) where it rejoins.
 - **Wide lowland river:** `width=11`, `depth=3`, a flatter `valley`, two landing stages and a sailing boat (`props.boat(..., kind="sail")`, it needs 2 blocks of water under it).
 - **Mountain river:** a rockier `valley` with `nature.rock_slopes`, boulders in the stream (`nature.boulders` on wet cells), and `nature.cascade` for the steep part upstream.
 - **Town river:** stone quays instead of grassy banks (replace the shore cells by a wall of stone bricks up to `deck`), a stone bridge from the bridge recipe.

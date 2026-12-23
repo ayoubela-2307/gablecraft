@@ -199,6 +199,7 @@ from zero; for something with no recipe, combine the closest ones.
 **Worked examples** (`examples/gallery/`, complete scripts, no need to read them whole: find the part you need):
 `windmill_farm.py` (tower mill and sails, gambrel barn, fields), `wizard_cliff.py` (cliffs, river, waterfall, towers, hanging
 bridge), `paris_corner.py` (city block, mansard and dome, shop front, courtyard), `coaching_inn.py` (inn around a yard, coach passage, gallery),
+`waterfall_manor.py` (terraformed land: mountain, waterfall, river, lake; L-shaped manor on a terrace, water mill, jetty),
 `castle_on_hill.py` (wards that follow the hill, slanted curtain walls, ravine, drawbridge, climbing road), `fishing_village.py` (quay,
 jetties, boats, lighthouse, net huts, streets on a slope), `modern_house.py` (crossed volumes, modern furniture, pool, carport),
 `medieval_house.py` (exact footprint, timber frame, jetty), `forest_cottage.py` (L plan, swept roof, brook), `alpine_chalet.py` (snow line, cascade), `nordic_longhouse.py`

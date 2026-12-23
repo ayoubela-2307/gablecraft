@@ -1325,6 +1325,28 @@ class Mending(unittest.TestCase):
 
 
 class WithNature(Land):
+    def test_a_river_joins_the_waters_there(self):
+        """From a pool to a lake: one level, no bank left between them, and their beds stay as they are."""
+        b = world(lambda x, z: 12, 70)
+        ground = land.read(b)
+        for z in (10, 58):
+            land.dig(b, ground, land.columns({(35, z)}, grow=7), depth=5, water=True)
+        beds = {c: ground[c] for c in ground.water}
+        levels = set(ground.water.values())
+        self.assertEqual(len(levels), 1)
+        wet = nature.river(b, ground, [(35, 10), (30, 26), (40, 42), (35, 58)], width=5)
+        self.assertEqual({c: ground[c] for c in beds}, beds)
+        self.assertEqual(set(ground.water.values()), levels)
+        self.assertGreater(len(wet), 120)
+        self.assertFalse([t for t in physics.troubles(b) if t.kind == "would_flow"])
+        level, reached, todo = levels.pop(), set(), [(35, 10)]
+        while todo:
+            c = todo.pop()
+            if c not in reached and "water" in b.get(c[0], level, c[1]):
+                reached.add(c)
+                todo += [(c[0] + i, c[1] + j) for i, j in SIDE]
+        self.assertIn((35, 58), reached)
+
     def test_the_ground_read_serves_the_tools_of_nature(self):
         b = world(rough)
         ground = land.read(b)
