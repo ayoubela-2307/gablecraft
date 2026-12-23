@@ -112,6 +112,44 @@ class Physics(unittest.TestCase):
         for cells in bad:
             self.assertEqual([k for k, _ in self.kinds(*cells)[0]], ["would_drop"], cells)
 
+    def test_as_the_real_game_does(self):
+        """Seen in Minecraft 26.4: a button or a lever needs a whole face, an azalea needs earth, moss or clay."""
+        for under, on, falls in (("oak_fence", "lever[face=floor,facing=north]", True),
+                                 ("stone", "stone_button[face=floor,facing=north]", False), ("oak_slab[type=top]", "lever[face=floor,facing=north]", False),
+                                 ("tuff", "flowering_azalea", True), ("spruce_slab[type=top]", "azalea", True), ("clay", "azalea", False),
+                                 ("moss_block", "flowering_azalea", False), ("tuff", "potted_flowering_azalea_bush", False)):
+            with self.subTest(under=under, on=on):
+                b = Build()
+                b.set(0, 0, 0, under)
+                b.set(0, 1, 0, on)
+                self.assertEqual(bool([t for t in physics.troubles(b) if t.kind == "would_drop"]), falls)
+                physics.mend(b)
+                self.assertEqual(b.get(0, 1, 0) == "minecraft:air", falls)
+
+    def test_a_path_holds_nothing_up(self):
+        """Its top is lower than a whole block: in Minecraft 26.4 these drop from it (a candle stays, but nobody can put one there).
+        The path becomes dirt, they stay."""
+        for on in ("stone_button[face=floor,facing=north]", "lever[face=floor,facing=north]", "torch", "lantern[hanging=false]", "candle",
+                   "oak_pressure_plate", "rail", "leaf_litter", "oak_door[facing=north,half=lower]"):
+            for under in ("dirt_path", "farmland"):
+                with self.subTest(on=on, under=under):
+                    b = Build()
+                    b.set(0, 0, 0, under)
+                    b.set(0, 1, 0, on)
+                    if "door" in on:
+                        b.set(0, 2, 0, on.replace("lower", "upper"))
+                    self.assertEqual([t.kind for t in physics.troubles(b)], ["would_drop"])
+                    out = finalize(b)
+                    self.assertEqual((out.get(0, 0, 0), physics.troubles(out)), ("minecraft:dirt", []))
+                    physics.mend(b)
+                    self.assertEqual((b.get(0, 0, 0), physics.troubles(b)), ("minecraft:dirt", []))
+                    self.assertNotEqual(b.get(0, 1, 0), AIR)
+        for on in ("white_carpet", "lantern[hanging=true]", "wheat[age=7]", "poppy", "oak_button[face=wall,facing=south]"):
+            b = Build()
+            b.set(0, 0, 0, "farmland")
+            b.set(0, 1, 0, on)
+            self.assertEqual(finalize(b).get(0, 0, 0).partition("[")[0], "minecraft:farmland", on)
+
     def test_water(self):
         self.assertEqual([k for k, _ in self.kinds((0, 1, 0, "water"))[0]], ["would_flow"])
         self.assertEqual(self.kinds((0, 0, 0, "water"))[0], [])

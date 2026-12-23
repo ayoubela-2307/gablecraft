@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.3 (2026-12-23)
+
+- Checked in the real game: nothing that needs flat ground holds on a dirt path or a field (torches, lanterns, buttons, levers,
+  pressure plates, rails, redstone, doors, leaf litter). `finish`, `save` and `physics.mend` now put dirt under them, and `physics.troubles` tells.
+- `physics.troubles` and `physics.mend` also know that a button or a lever drops from a fence, and an azalea from anything but earth,
+  moss or clay.
+- A trail that crosses an earlier one no longer leaves its pebbles on the path, where they dropped.
+- The cart of flowers (`props.cart(..., load="flowers")`) carries azaleas in pots; without them they dropped.
+
 ## 0.12.2 (2026-12-22)
 
 - A tree, a stump, a fallen trunk or a rock that takes the place of one half of a tall plant (tall grass, a large fern, a rose

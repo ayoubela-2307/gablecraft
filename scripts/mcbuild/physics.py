@@ -8,7 +8,7 @@ import functools
 from typing import Dict, List, NamedTuple, Tuple
 
 from .blockstate import AIR, parse_state
-from .connect import is_full
+from .connect import is_full, needs_flat_ground
 
 SIDES = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
 OPPOSITE = {"up": "down", "down": "up", "north": "south", "south": "north", "east": "west", "west": "east"}
@@ -76,7 +76,7 @@ def full_faces(state: str) -> frozenset:
 def holds(state: str, side: str) -> bool:
     """Can a lantern, a torch or a candle hold on this side (its middle is enough)?"""
     n = name(state)
-    if side in full_faces(state) or n in ("farmland", "dirt_path"):
+    if side in full_faces(state):
         return True
     if side in ("up", "down"):
         if n.endswith(("_fence", "_wall", "_pane", "iron_bars", "_bars", "_rod", "scaffolding", "hopper")) and "wall_" not in n:
@@ -93,7 +93,7 @@ def _fussy(state: str) -> bool:
     """Does this block need something around it? Most do not."""
     n = name(state)
     return n in TALL or n in FLOWERS or n in CROPS or n in FALLS or n in ("ladder", "lever", "redstone_wire", "repeater", "comparator", "cake", "dead_bush",
-                                                                           "leaf_litter", "sugar_cane", "lily_pad", "vine") \
+                                                                           "leaf_litter", "sugar_cane", "lily_pad", "vine", "azalea", "flowering_azalea") \
         or n.endswith(("lantern", "torch", "_button", "tripwire_hook", "candle", "_wall_sign", "_wall_banner", "_carpet", "_pressure_plate", "rail", "_door",
                        "_sapling", "_concrete_powder"))
 
@@ -118,8 +118,8 @@ def _unheld(blocks, p, s, n) -> str:
             return "has no solid wall behind it"
     elif n.endswith(("_button", "lever")):
         side = "down" if props.get("face") == "floor" else "up"
-        if not holds(_rest(blocks, p, side), OPPOSITE[side]):
-            return "is fixed to nothing"
+        if OPPOSITE[side] not in full_faces(_rest(blocks, p, side)):          # the middle is not enough: not on a path or a fence
+            return "is fixed to nothing solid"
     elif n.endswith("torch") or n.endswith("candle") and not n.endswith("cake"):
         if not holds(below, "up"):
             return "stands on nothing solid"
@@ -136,7 +136,7 @@ def _unheld(blocks, p, s, n) -> str:
         else:
             if name(_rest(blocks, p, "up")) != n:
                 return "has lost its upper half"
-            if n.endswith("_door") and "up" not in full_faces(below) and under not in ("farmland", "dirt_path"):
+            if n.endswith("_door") and "up" not in full_faces(below):
                 return "stands on nothing solid"
             if n in TALL and under not in SOIL:
                 return f"does not grow on {under}"
@@ -145,6 +145,9 @@ def _unheld(blocks, p, s, n) -> str:
             return f"does not grow on {under}"
     elif n in FLOWERS or n.endswith("_sapling"):
         if under not in SOIL:
+            return f"does not grow on {under}"
+    elif n in ("azalea", "flowering_azalea"):
+        if under not in SOIL | {"clay"}:
             return f"does not grow on {under}"
     elif n == "dead_bush":
         if under not in SOIL | DRY and not under.endswith("terracotta"):
@@ -262,7 +265,7 @@ _STEADY = {"sand": "sandstone", "red_sand": "red_sandstone", "gravel": "andesite
 
 def mend(build) -> int:
     """Repair what `troubles` finds, when the answer is plain: a lantern turns over or goes, a plant on the
-    wrong ground goes, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
+    wrong ground goes, a path under a lamp becomes dirt, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
     left for you. Returns the number of blocks changed."""
     cells = [p for p, s in build.blocks.items() if s != AIR]
     return len(_settle(build.blocks, cells, _lowest(cells)))
@@ -283,6 +286,12 @@ def _repair(blocks, found) -> Tuple[List[tuple], List[tuple]]:
     """(cells changed, those now empty)."""
     done, gone = [], []
     for (_, n, why), cells in found.items():
+        for p in list(cells):                        # it stands on a path or a field: dirt holds it
+            under = (p[0], p[1] - 1, p[2])
+            if name(blocks.get(under, AIR)) in ("dirt_path", "farmland") and needs_flat_ground(blocks.get(p, AIR)):
+                blocks[under] = "minecraft:dirt"
+                done.append(under)
+                cells.remove(p)
         if n.endswith("_door") or n in ("ladder", "anvil", "chipped_anvil", "damaged_anvil", "dragon_egg"):
             continue
         for p in cells:
