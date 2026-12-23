@@ -1,6 +1,6 @@
 # Redstone inside a build
 
-A secret door in a cliff, a piston bridge under a gate, a circuit the user found or made: how to set it in a beautiful build so that it
+A secret door in a cliff, stairs that come out of a wall, a piston bridge under a gate, a circuit the user found or made: how to set it in a beautiful build so that it
 still works when the build is finished. Functions: [api.md](api.md), section "Machines".
 
 **A machine works only as it was tested.** A lantern hung between two pistons, a tuft of grass, a painted wall or a missing block of air, and
@@ -9,7 +9,7 @@ it stops. Three habits follow:
 1. **Set the machine after the land and the walls, before the furniture, the plants and the lamps.** It brings its own rock and its own air.
 2. **Call `machines.keep(b)` last**, after `light.brighten`, `physics.mend` and planting: it puts back what they changed in the machine.
    Rock may stay painted, the rest returns as it was set. The lint kind `machine`, listed as `fix`, says when you forgot.
-3. **Never invent a circuit and call it tested.** `secret_door` was tested in the real game, on its four sides. For anything else, start from
+3. **Never invent a circuit and call it tested.** `secret_door` and `hidden_stairs` were tested in the real game, on their four sides. For anything else, start from
    a file that works (`machines.fit`), or say plainly that the user must try it in a copy of their world.
 
 ## A door that looks like the wall
@@ -46,6 +46,42 @@ finish(b, "hideout", formats=("litematic",))
 - **Tell a true secret from a decoration:** no path that ends at a blank wall, no lantern beside it. A trail that passes by and goes on to
   something else (a cabin, a jetty) explains the footprints.
 - `door.opening`, `door.outside`, `door.inside` give the cells, to lay a carpet or a corridor. Keep both buttons free.
+
+## Stairs that come out of a wall
+
+`machines.hidden_stairs(b, x, y, z, facing, up, steps)` hides 2 to 12 steps in a wall. A pull on a lever and they all come out, one block each,
+up to the floor above; another pull, from below or from above, and the wall is smooth again. Without them the room below is a pit with no way in:
+a cellar, a laboratory, a vault, an attic. Minecraft 1.21 or later (a copper bulb remembers).
+
+```python
+from mcbuild import Build, finish, light, machines, physics
+
+b = Build("cellar")
+b.fill(0, 0, 0, 24, 13, 16, "stone")                                       # the ground; the floor of the house is its layer 13
+b.fill(4, 5, 9, 20, 11, 14, "air")                                         # the cellar: one walks at y=5
+b.fill(6, 12, 9, 13, 13, 10, "air")                                        # the opening in the floor, over the stairs only
+b.fill(3, 5, 8, 21, 12, 8, "stone_bricks")                                 # the wall that hides them, its face is at z=8
+
+stairs = machines.hidden_stairs(b, 13, 5, 8, "south", up="left", steps=7, tread="chiseled_stone_bricks")
+b.fill(6, 14, 8, 14, 14, 11, "iron_bars")                                  # a rail around the opening, but where one arrives
+b.fill(6, 14, 9, 13, 14, 10, "air")
+
+light.brighten(b)
+physics.mend(b)
+machines.keep(b)                                                           # last
+finish(b, "cellar", formats=("litematic",))
+```
+
+- **Heights:** `y` is the first layer of air below, and the floor above is the layer `y + steps + 1`: seven steps climb from 5 to a floor at 13. One step
+  is always there, `stairs.sill`, in front of the wall just under that floor: the opening ends above it, and the floor begins right after.
+- **Room it needs:** a wall 4 thick with its face, and 8 blocks of it beyond the lowest step, on the side where the stairs do not go: that is where the machine
+  and both levers are (`stairs.foot` in the wall below, `stairs.top` in the floor above). In front, the steps need their own cells and three of air above them
+  (one jumps from each to the next): the tool clears those cells.
+- **`tread`:** the default takes the blocks of the wall, and nothing shows. Another block (copper in a wall of dark brick) draws a slanted line that
+  makes one wonder. Paint the wall before.
+- **No lamp of copper bulb and no redstone lamp beside a lever:** each pull switches it. Hang a lantern there.
+- **Someone who falls in when they are shut** is not trapped: the lower lever calls the steps. Seven blocks still hurt: put the rail.
+- `stairs.out()` draws them out and `stairs.back()` puts them in: take one picture of each, check on foot with them out, deliver them in.
 
 ## A circuit from a file
 
