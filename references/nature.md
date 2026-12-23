@@ -66,7 +66,8 @@ To change land that already exists (a piece of the user's world), see [terraform
   stone everywhere in a scene. They belong to slopes, river banks and bends of a path.
 - **Waterfalls** (`nature.cascade`): never a sheet of water out of a flat wall, and never a block of rock put there to carry it. The mountain comes
   first: two or three cliffs of uneven height with ledges between them, under a higher crest; the stream springs in a cleft, runs on the ledges,
-  falls on the cliffs, and lands among boulders.
+  falls on the cliffs, and lands among boulders. For one high fall into a pool, cliff included, use `land.waterfall`
+  ([terraforming.md](terraforming.md)).
 - **Rivers** (`nature.river`): one water level from end to end, deeper in the middle, a shore at water level with reeds,
   banks that slope up; they wind (4 to 6 points), never run straight along an axis. Cross them with a footbridge, a ford
   or a bridge, and give them a landing stage or a boat. End them inside the build or against other water. See the

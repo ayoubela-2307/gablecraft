@@ -1,5 +1,5 @@
 """Changing land that is already there (a world the user copied, a finished scene): hills, mountains, cliffs, hollows,
-canyons, caves, arches, lakes, islands, gentle slopes, level places. Every change joins the land around it and leaves
+canyons, caves, arches, waterfalls, lakes, islands, gentle slopes, level places. Every change joins the land around it and leaves
 buildings and rivers alone.
 
     ground = land.read(b)
@@ -36,6 +36,7 @@ PLANTS = physics.FLOWERS | {"vine", "glow_lichen", "snow", "leaf_litter", "moss_
                             "big_dripleaf_stem", "pointed_dripstone", "cave_vines", "cave_vines_plant"}
 WATERY = {"water", "kelp", "kelp_plant", "seagrass", "tall_seagrass", "bubble_column", "sea_pickle"}
 CANOPY = {"brown_mushroom_block", "red_mushroom_block", "nether_wart_block", "warped_wart_block", "shroomlight"}
+PEBBLE = "minecraft:mossy_cobblestone_slab[type=bottom"            # as nature.trail lays them
 NONE, PLANT, LEAF, LOG, WATER, FLOW, EARTH, MADE = range(8)
 
 SKIN = 4                    # layers laid again under a new surface
@@ -122,7 +123,7 @@ def read(b: Build) -> Ground:
     """The ground of a build: its height under plants and trees, its water, and where the buildings are. Call it
     once, then give it to the tools below: they keep it up to date."""
     cols: Dict[Cell, Dict[int, int]] = {}
-    logs, leaves, made = set(), set(), set()
+    logs, leaves, made, pebbles = set(), set(), set(), []
     for p, s in b.blocks.items():
         k = _kind(s)
         if k:
@@ -133,6 +134,15 @@ def read(b: Build) -> Ground:
                 leaves.add(p)
             elif k == MADE:
                 made.add((p[0], p[2]))
+                if s.startswith(PEBBLE):
+                    pebbles.append(p)
+    for x, y, z in pebbles:                          # alone on the grass: laid by nature.trail, not by a builder
+        cells = cols[(x, z)]
+        if cells.get(y - 1) == EARTH and y + 1 not in cells and not any(
+                cols.get((x + i, z + j), {}).get(y + d) == MADE for i, j in N8 for d in (-1, 0, 1)):
+            cells[y] = PLANT
+            if MADE not in cells.values():
+                made.discard((x, z))
     ground = Ground()
     ground.trees, beams = _trees(cols, logs, leaves)
     ground._wood = {p for t in ground.trees for p in t.cells}
@@ -348,6 +358,11 @@ class _Look(NamedTuple):
     rock: str
 
 
+def _ore(n: str) -> bool:
+    """Found in the rock, never the rock itself: servers that hide their ores fill the ground with false ones."""
+    return n.endswith("_ore") or n.startswith(("raw_", "infested_")) or n == "ancient_debris"
+
+
 def _look(b: Build, ground: Ground, free: Set[Cell], reach: int = 4, green: bool = False) -> _Look:
     """What the land is made of here: its surface, the layers under it, the rock below. green: soil when there is
     some, although most of the land around is a beach."""
@@ -360,7 +375,7 @@ def _look(b: Build, ground: Ground, free: Set[Cell], reach: int = 4, green: bool
         tops[b.blocks[(x, y, z)]] += 1
         for d, count in ((2, unders), (6, rocks), (8, rocks)):
             s = b.blocks.get((x, y - d, z), AIR)
-            if _kind(s) == EARTH and not physics.name(s).endswith("_ore") and (d == 2 or _family(s) == "rock"):
+            if _kind(s) == EARTH and not _ore(physics.name(s)) and (d == 2 or _family(s) == "rock"):
                 count[s] += 1
     families = Counter()
     for s, n in tops.items():
@@ -456,7 +471,7 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
         yy = o + 1
         while len(cover) < 16 and (x, yy, z) not in ground._wood:
             s = blocks.get((x, yy, z), AIR)
-            if not (_kind(s) in (PLANT, LEAF) or _kind(s) == WATER and s != "minecraft:water"):
+            if not (_kind(s) in (PLANT, LEAF) or s.startswith(PEBBLE) or _kind(s) == WATER and s != "minecraft:water"):
                 break
             cover.append(s)
             clear((x, yy, z))
@@ -1073,22 +1088,42 @@ def flatten(b: Build, ground: Ground, area, y: Optional[int] = None, seed: int =
     return _reshape(b, ground, area, free, new, seed, rock)
 
 
-def cliff(b: Build, ground: Ground, area, height: Optional[float] = None, facing: Optional[str] = None, seed: int = 0, rock=None) -> Set[Cell]:
-    """A rock face across the area: low land in front of it, high land behind, ledges on the way and stones at its foot.
-    facing: the side it looks at ("south"...); by default the side the land falls to. height: by default the relief
-    of the area, or 8. The high land joins what is behind and on the sides."""
-    area = columns(area)
-    free = _free(ground, area)
+def _facing(ground: Ground, free: Set[Cell], facing: Optional[str], what: str) -> str:
+    """The side it looks at: the one asked for, else the side the land falls to."""
     if facing is not None and facing not in FACING:
         raise ValueError(f"unknown facing {facing!r} (use {', '.join(FACING)})")
     if facing is None:
         falls = {f: sum(ground[c] - ground[(c[0] + i, c[1] + j)] for c in free) / len(free) for f, (i, j) in FACING.items()}
         facing = max(falls, key=falls.get)
         if falls[facing] < .08:
-            raise ValueError("the land is flat here: say which side the cliff looks at, facing='south' for example")
+            raise ValueError(f"the land is flat here: say which side the {what} looks at, facing='south' for example")
+    return facing
+
+
+def _relief(ground: Ground, free: Set[Cell]) -> int:
+    heights = sorted(ground[c] for c in free)
+    return heights[int(.92 * len(heights))] - heights[int(.08 * len(heights))]
+
+
+def waterfall(b: Build, ground: Ground, area, height: Optional[float] = None, facing: Optional[str] = None, width: Optional[int] = None,
+              path: bool = False, seed: int = 0, rock=None) -> Set[Cell]:
+    """A stream that drops from a curved cliff straight into a pool, with a gentle side to walk up. facing: the side it
+    looks at; height: from the pool to the lip. Both are found from the slope when left out. width: columns of falling
+    water. path=True: a trail up the gentle side."""
+    from . import falls
+    return falls.waterfall(b, ground, columns(area), height, facing, width, path, seed, rock)
+
+
+def cliff(b: Build, ground: Ground, area, height: Optional[float] = None, facing: Optional[str] = None, seed: int = 0, rock=None) -> Set[Cell]:
+    """A rock face across the area: low land in front of it, high land behind, ledges on the way and stones at its foot.
+    facing: the side it looks at ("south"...); by default the side the land falls to. height: by default the relief
+    of the area, or 8. The high land joins what is behind and on the sides."""
+    area = columns(area)
+    free = _free(ground, area)
+    facing = _facing(ground, free, facing, "cliff")
     heights = sorted(ground[c] for c in free)
     if height is None:
-        relief = heights[int(.92 * len(heights))] - heights[int(.08 * len(heights))]
+        relief = _relief(ground, free)
         height = relief if relief >= 4 else 8
     if height < 3:
         raise ValueError("a cliff needs a height of 3 or more")
