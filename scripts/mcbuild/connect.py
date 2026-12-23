@@ -222,6 +222,21 @@ def refresh(blocks: Dict[Pos, str], cells) -> Dict[Pos, str]:
     return out
 
 
+def needs_flat_ground(state: str) -> bool:
+    """Does this block stand on the one below it, and drop from a path or a field (their top is too low)?"""
+    n, props = parse_state(state)
+    n = n.partition(":")[2] or n
+    if n.endswith(("_button", "lever")):
+        return props.get("face", "wall") == "floor"
+    if n.endswith("lantern"):
+        return n not in ("sea_lantern", "jack_o_lantern") and props.get("hanging") != "true"
+    if n.endswith("torch"):
+        return not n.endswith("wall_torch")
+    if n.endswith("_door"):
+        return props.get("half", "lower") == "lower"
+    return n.endswith(("candle", "_pressure_plate", "rail")) or n in ("leaf_litter", "redstone_wire", "repeater", "comparator")
+
+
 def finalize(build: Build) -> Build:
     """Return a copy of `build` with connection and multi-block states fixed."""
     build.bounds()                                   # raises on an empty build
@@ -231,10 +246,10 @@ def finalize(build: Build) -> Build:
         new = _connected(src, pos, state)
         if new is not None:
             out[pos] = new
-    for pos, state in src.items():                   # a path or a field under a full block is dirt
+    for pos, state in src.items():                   # a path or a field under a full block, or a lamp, is dirt
         if state.startswith(("minecraft:dirt_path", "minecraft:farmland")):
             above = out.get((pos[0], pos[1] + 1, pos[2]), AIR)
-            if above != AIR and is_full(above):
+            if above != AIR and (is_full(above) or needs_flat_ground(above)):
                 out[pos] = "minecraft:dirt"
     _add_missing_halves(out, src)
     result = build.copy()

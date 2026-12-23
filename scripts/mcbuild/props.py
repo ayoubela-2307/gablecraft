@@ -128,7 +128,7 @@ def cart(b: Build, x: int, y: int, z: int, facing: str = "south", wood: str = "s
         b.set(*at(3, c, 0), f"{fam.get('fence')}")
     goods = {"hay": ("hay_block[axis=y]",), "barrels": ("barrel[facing=up]", "barrel[facing=up]", "chest[facing=south]"),
              "pumpkins": ("pumpkin", "pumpkin", "melon", "carved_pumpkin[facing=south]"), "logs": (f"{fam.get('log')}[axis={'z' if fz else 'x'}]",),
-             "flowers": ("flowering_azalea", "azalea", "potted_poppy"), "empty": ()}[load]
+             "flowers": ("potted_flowering_azalea_bush", "potted_azalea_bush", "potted_poppy"), "empty": ()}[load]
     if goods:
         for a in range(3):
             for c in (0, 1):

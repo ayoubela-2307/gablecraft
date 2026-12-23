@@ -3,7 +3,7 @@ import math
 import unittest
 
 from _paths import SCRIPTS  # noqa: F401
-from mcbuild import Build, lint, nature, props, trees
+from mcbuild import Build, lint, nature, physics, props, trees
 from mcbuild.noise import hash01
 
 AIR = "minecraft:air"
@@ -213,6 +213,16 @@ class Ground(unittest.TestCase):
         self.assertGreater(same / total, 0.5)                                          # no chessboard
         self.assertGreater(len({soil[c] for c in path}), 1)
 
+    def test_trails_that_cross_keep_their_pebbles_off_the_path(self):
+        for seed in range(6):
+            b, ground = plot(16, 2)
+            nature.trail(b, [(-14, -3), (14, 3)], ground, 3, seed=seed)
+            nature.trail(b, [(-3, -14), (3, 14)], ground, 3, seed=seed + 1)
+            nature.trail(b, [(-14, 5), (14, -6)], ground, 2, seed=seed + 2)
+            on = [(x, y, z) for (x, y, z), s in b if "stone_button" in s or "_slab" in s]
+            self.assertGreater(len(on), 3)
+            self.assertEqual([p for p in on if "dirt_path" in b.get(p[0], p[1] - 1, p[2])], [])
+
     def test_trail_leaves_walls_alone(self):
         b, ground = plot(12)
         b.fill(-2, 0, -12, 2, 3, 12, "stone_bricks")
@@ -309,6 +319,9 @@ class Props(unittest.TestCase):
             self.check(lambda b: props.woodpile(b, 0, 1, 0, facing), 6)
             self.check(lambda b: props.scarecrow(b, 0, 1, 0, facing), 5)
             for load in props.LOADS:
+                b = plot(6)[0]
+                props.cart(b, 0, 1, 0, facing, load=load, seed=3)
+                self.assertEqual([t.message for t in physics.troubles(b)], [], load)
                 self.check(lambda b: props.cart(b, 0, 1, 0, facing, load=load), 12)
         self.check(lambda b: props.crates(b, 0, 1, 0, 6, seed=2), 4)
         self.check(lambda b: props.campfire_ring(b, 0, 1, 0), 3)

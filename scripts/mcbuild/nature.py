@@ -654,7 +654,8 @@ def trail(b: Build, points_xz, ground: Dict, width: int = 3, mix=("dirt_path", "
             wear = d * 0.75 + 0.75 * (value_noise3(x, 3, z, 2.4, seed + 1) - 0.4) + 0.12 * (v - 0.5)
             spot = stones and value_noise3(x, 4, z, 1.8, seed + 2) > 0.86
             b.set(x, y, z, stones if spot else mix[min(len(mix) - 1, max(0, int(wear * len(mix))))])
-            if _is_plant(b.get(x, y + 1, z)) and "leaves" not in b.get(x, y + 1, z):
+            on = b.get(x, y + 1, z)                      # plants, and the pebbles of a trail that crosses this one
+            if _is_plant(on) and "leaves" not in on or "_button[face=floor" in on or "mossy_cobblestone_slab[type=bottom" in on:
                 b.set(x, y + 1, z, "air")
             count += 1
         elif edge and d > 0.9 and not _door_near(b, x, y + 1, z) and _is_air(b, x, y + 1, z) and v < 0.24 and b.get(x, y, z).partition("[")[0][10:] in _SOIL:
