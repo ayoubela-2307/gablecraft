@@ -12,8 +12,8 @@ AIR = "minecraft:air"
 def grow(kind, size, seed=1, **kw):
     b = Build(kind)
     trees.tree(b, 0, 0, 0, kind, size=size, seed=seed, **kw)
-    wood = {p for p, s in b if "_wood" in s}
-    leaf = {p for p, s in b if "leaves" in s}
+    wood = {p for p, s in b if "_wood" in s or "_hyphae" in s}
+    leaf = {p for p, s in b if "leaves" in s or "wart_block" in s}                   # the caps of huge fungi
     return b, wood, leaf
 
 

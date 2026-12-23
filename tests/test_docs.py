@@ -166,7 +166,7 @@ class DocsTests(unittest.TestCase):
 
     def test_styles_complete(self):
         from mcbuild.material import resolve
-        for style in ("medieval", "fantasy", "japanese", "modern", "alpine", "nordic", "desert", "frozen"):
+        for style in ("medieval", "fantasy", "japanese", "modern", "alpine", "nordic", "desert", "frozen", "nether"):
             path = os.path.join(REFS, "styles", style + ".md")
             with self.subTest(style=style):
                 with open(path, encoding="utf-8") as f:

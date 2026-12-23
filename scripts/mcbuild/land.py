@@ -23,6 +23,8 @@ N8 = N4 + ((1, 1), (1, -1), (-1, 1), (-1, -1))
 FACING = {"south": (0, 1), "north": (0, -1), "east": (1, 0), "west": (-1, 0)}
 
 SOIL = physics.SOIL - {"farmland"} | {"dirt_path", "clay", "snow_block", "powder_snow", "crimson_nylium", "warped_nylium", "soul_soil"}
+NETHER = {"netherrack", "crimson_nylium", "warped_nylium", "soul_sand", "soul_soil", "blackstone", "basalt", "smooth_basalt", "magma_block"}
+LAVA_BED = [("blackstone", 3), ("netherrack", 2), ("magma_block", 2), ("basalt[axis=y]", 1)]
 LOOSE = {"sand", "red_sand", "gravel", "suspicious_sand", "suspicious_gravel", "soul_sand"}
 ROCK = {"stone", "andesite", "diorite", "granite", "tuff", "deepslate", "cobblestone", "mossy_cobblestone", "cobbled_deepslate", "calcite",
         "dripstone_block", "sandstone", "red_sandstone", "blackstone", "basalt", "smooth_basalt", "netherrack", "end_stone", "obsidian",
@@ -33,7 +35,8 @@ PLANTS = physics.FLOWERS | {"vine", "glow_lichen", "snow", "leaf_litter", "moss_
                             "short_dry_grass", "tall_dry_grass", "sweet_berry_bush", "brown_mushroom", "red_mushroom", "crimson_roots",
                             "warped_roots", "nether_sprouts", "crimson_fungus", "warped_fungus", "mangrove_propagule", "azalea",
                             "flowering_azalea", "pale_hanging_moss", "resin_clump", "lily_pad", "small_dripleaf", "big_dripleaf",
-                            "big_dripleaf_stem", "pointed_dripstone", "cave_vines", "cave_vines_plant"}
+                            "big_dripleaf_stem", "pointed_dripstone", "cave_vines", "cave_vines_plant", "weeping_vines", "weeping_vines_plant",
+                            "twisting_vines", "twisting_vines_plant", "fire", "soul_fire"}
 WATERY = {"water", "kelp", "kelp_plant", "seagrass", "tall_seagrass", "bubble_column", "sea_pickle"}
 CANOPY = {"brown_mushroom_block", "red_mushroom_block", "nether_wart_block", "warped_wart_block", "shroomlight"}
 PEBBLE = "minecraft:mossy_cobblestone_slab[type=bottom"            # as nature.trail lays them
@@ -42,10 +45,12 @@ NONE, PLANT, LEAF, LOG, WATER, FLOW, EARTH, MADE = range(8)
 SKIN = 4                    # layers laid again under a new surface
 MARGIN = 2                  # blocks left alone around a building
 FACES = {"stone": (("stone", .5), ("andesite", .68), ("cobblestone", .8), ("mossy_cobblestone", 9)),
-         "deepslate": (("deepslate", .55), ("tuff", .72), ("cobbled_deepslate", 9))}
+         "deepslate": (("deepslate", .55), ("tuff", .72), ("cobbled_deepslate", 9)),
+         "netherrack": (("netherrack", .62), ("blackstone", .8), ("basalt", 9))}
 
 LAYERS = {"stone": ("stone", "stone", "andesite", "stone", "tuff", "stone", "granite", "stone", "andesite"),
           "deepslate": ("deepslate", "tuff", "deepslate", "deepslate", "cobbled_deepslate"),
+          "netherrack": ("netherrack", "netherrack", "blackstone", "netherrack", "basalt", "netherrack", "smooth_basalt"),
           "sandstone": ("sandstone", "sandstone", "white_terracotta", "sandstone", "sandstone", "yellow_terracotta"),
           "red_sandstone": ("terracotta", "orange_terracotta", "terracotta", "yellow_terracotta", "orange_terracotta", "red_terracotta",
                             "white_terracotta", "orange_terracotta", "brown_terracotta", "light_gray_terracotta")}
@@ -89,12 +94,13 @@ class Tree(NamedTuple):
 class Ground(dict):
     """{(x, z): y of the highest block of the ground}. Under water it is the bed.
 
-    `water`: {(x, z): y of the surface}; `built`: columns with a building, never changed; `trees`: what
+    `water`: {(x, z): y of the surface}, of lava when the land is the Nether (`fluid`); `built`: columns with a building, never changed; `trees`: what
     follows the ground when it moves."""
 
     def __init__(self, *a):
         super().__init__(*a)
         self.water: Dict[Cell, int] = {}
+        self.fluid = "minecraft:water"
         self.built: Set[Cell] = set()
         self.trees: List[Tree] = []
         self._flowing: Set[Cell] = set()
@@ -124,8 +130,15 @@ def read(b: Build) -> Ground:
     once, then give it to the tools below: they keep it up to date."""
     cols: Dict[Cell, Dict[int, int]] = {}
     logs, leaves, made, pebbles = set(), set(), set(), []
+    earth = Counter()
+    for s, n in Counter(b.blocks.values()).items():
+        if _kind(s) == EARTH:
+            earth[physics.name(s) in NETHER] += n
+    fluid = "lava" if earth[True] > earth[False] else "water"             # in the Nether water dries up: there the seas are lava
     for p, s in b.blocks.items():
         k = _kind(s)
+        if fluid == "lava" and k in (WATER, FLOW, MADE) and s.startswith(("minecraft:lava", "minecraft:water")):
+            k = MADE if "water" in s else FLOW if "level=" in s and "level=0]" not in s else WATER
         if k:
             cols.setdefault((p[0], p[2]), {})[p[1]] = k
             if k == LOG:
@@ -144,6 +157,7 @@ def read(b: Build) -> Ground:
             if MADE not in cells.values():
                 made.discard((x, z))
     ground = Ground()
+    ground.fluid = "minecraft:" + fluid
     ground.trees, beams = _trees(cols, logs, leaves)
     ground._wood = {p for t in ground.trees for p in t.cells}
     for x, y, z in beams:
@@ -358,6 +372,11 @@ class _Look(NamedTuple):
     rock: str
 
 
+def _green(look: _Look) -> bool:
+    """Earth where grass grows: not bare rock or sand, not the Nether."""
+    return _family(look.top) == "soil" and physics.name(look.top) not in NETHER
+
+
 def _ore(n: str) -> bool:
     """Found in the rock, never the rock itself: servers that hide their ores fill the ground with false ones."""
     return n.endswith("_ore") or n.startswith(("raw_", "infested_")) or n == "ancient_debris"
@@ -383,11 +402,12 @@ def _look(b: Build, ground: Ground, free: Set[Cell], reach: int = 4, green: bool
     main = families.most_common(1)[0][0] if families else "soil"
     if green and families["soil"] > .15 * sum(families.values()):
         main = "soil"
-    top = next((s for s, _ in tops.most_common() if _family(s) == main), "minecraft:grass_block[snowy=false]")
+    nether = ground.fluid == "minecraft:lava"
+    top = next((s for s, _ in tops.most_common() if _family(s) == main), "minecraft:crimson_nylium" if nether else "minecraft:grass_block[snowy=false]")
     under = next((s for s, _ in unders.most_common() if _family(s) == main and "grass_block" not in s), None)
     sandy = {"minecraft:sand": "minecraft:sandstone", "minecraft:red_sand": "minecraft:red_sandstone"}
-    rock = rocks.most_common(1)[0][0] if rocks else sandy.get(top, "minecraft:stone")
-    return _Look(top, under or {"soil": "minecraft:dirt"}.get(main, top), rock)
+    rock = rocks.most_common(1)[0][0] if rocks else sandy.get(top, "minecraft:netherrack" if nether else "minecraft:stone")
+    return _Look(top, under or ("minecraft:netherrack" if physics.name(top) in NETHER else "minecraft:dirt" if main == "soil" else top), rock)
 
 
 def _rock_face(look: _Look, rock, seed: int):
@@ -400,7 +420,7 @@ def _rock_face(look: _Look, rock, seed: int):
     def fn(x, y, z):
         v = value_noise3(x, y, z, 4, seed + 51) + .25 * (hash01(x, y, z, seed + 5) - .5)
         n = next(n for n, limit in mix if v < limit)
-        return "minecraft:" + n + ("[axis=y]" if n == "deepslate" else "")
+        return "minecraft:" + n + ("[axis=y]" if n in ("deepslate", "basalt") else "")
     return fn
 
 
@@ -418,7 +438,7 @@ def _layers(look: _Look, rock, seed: int):
 
     def fn(x, y, z):
         n = pile[int(math.floor(y + 3 * value_noise3(x, 0, z, 22, seed + 55))) % len(pile)]
-        return "minecraft:" + n + ("[axis=y]" if n == "deepslate" else "")
+        return "minecraft:" + n + ("[axis=y]" if n in ("deepslate", "basalt") else "")
     return fn
 
 
@@ -447,7 +467,9 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
     look, blocks = look or _look(b, ground, free), b.blocks
     face = face or _rock_face(look, rock, seed)
     bed = resolve(look.top)
-    if _family(look.top) == "soil":
+    if ground.fluid == "minecraft:lava":
+        bed = Material(LAVA_BED, scale=4, seed=seed)
+    elif _family(look.top) == "soil":
         bed = Material([("sand", 4), ("gravel", 3), ("dirt", 2), ("clay", 1)], scale=5, seed=seed, grain=.12)
 
     coats = paint(new) if paint else {}
@@ -494,7 +516,7 @@ def _reshape(b: Build, ground: Ground, area: Set[Cell], free: Set[Cell], new: Di
             blocks[(x, yy, z)] = under or face(x, yy, z)
         if level is not None:
             for yy in range(y + 1, level + 1):
-                blocks[(x, yy, z)] = "minecraft:water"
+                blocks[(x, yy, z)] = ground.fluid
             if (x, z) in wet and _family(top) != "loose":
                 top = bed(x, y, z)
         blocks[(x, y, z)] = top
@@ -752,7 +774,7 @@ def mountain(b: Build, ground: Ground, area, height: Optional[float] = None, see
 def _snow_line(snow, look: _Look, base: float, height: float, high: float) -> Optional[float]:
     """The y where the snow begins, or None. By itself it comes on mountains at least `high`, not in a desert."""
     if snow is None:
-        snow = height >= high and _family(look.top) == "soil"
+        snow = height >= high and _green(look)
     return base + .55 * height if snow is True else None if snow is False else float(snow)
 
 
@@ -839,26 +861,31 @@ def _coast(ground: Ground, new: Dict[Cell, int], look: _Look, seed: int, level: 
            rain, sandy) -> Dict[Cell, _Coat]:
     """Sand on the beaches and in the shallows, gravel here and there, and the land above as on a mountain."""
     coats = _alpine(ground, {c: y for c, y in new.items() if y > level}, look, seed, level, height, snow, rain)
-    sand = "minecraft:red_sand" if physics.name(look.top) == "red_sand" else "minecraft:sand"
+    sand, gravel = "minecraft:red_sand" if physics.name(look.top) == "red_sand" else "minecraft:sand", "minecraft:gravel"
+    if ground.fluid == "minecraft:lava":
+        sand, gravel = "minecraft:blackstone", "minecraft:magma_block"
     for (x, z), y in new.items():
         patch = value_noise3(x, 41, z, 6, seed + 106)
         if y < level:
-            coats[(x, z)] = _Coat("minecraft:gravel" if patch > .5 + .05 * (level - y) or hash01(x, 2, z, seed) < .04 else sand, sand)
+            coats[(x, z)] = _Coat(gravel if patch > .5 + .05 * (level - y) or hash01(x, 2, z, seed) < .04 else sand, sand)
         elif y <= level + 1 + (patch > .62) and (sandy.get((x, z), 0) > .4 or y == level):
             coats[(x, z)] = _Coat(sand, sand)
     return coats
 
 
-def sea(b: Build, area, y: int = 62, depth: int = 12, seed: int = 0) -> Ground:
-    """Open water with its bed, to start a scene of islands: the surface at y, the bed about `depth` lower. Returns
-    the ground, like `read`."""
+def sea(b: Build, area, y: int = 62, depth: int = 12, seed: int = 0, fluid: str = "water") -> Ground:
+    """Open water with its bed, to start a scene of islands: the surface at y, the bed about `depth` lower. fluid: "water",
+    or "lava" for the sea of the Nether, on blackstone and netherrack. Returns the ground, like `read`."""
+    if fluid not in ("water", "lava"):
+        raise ValueError("fluid must be 'water' or 'lava'")
+    coarse, fine, deep = ("magma_block", "blackstone", "netherrack") if fluid == "lava" else ("gravel", "sand", "stone")
     if depth < 3:
         raise ValueError("depth must be 3 or more")
     for x, z in sorted(columns(area)):
         bed = y - depth + int(round(.5 * depth * (fbm2(x, z, 26, 3, seed + 110) - .5)))
-        top = "minecraft:gravel" if value_noise3(x, 43, z, 7, seed + 111) > .55 else "minecraft:sand"
+        top = "minecraft:" + (coarse if value_noise3(x, 43, z, 7, seed + 111) > .55 else fine)
         for yy in range(y - depth - depth // 3 - 5, y + 1):
-            b.blocks[(x, yy, z)] = "minecraft:water" if yy > bed else top if yy > bed - 3 else "minecraft:stone"
+            b.blocks[(x, yy, z)] = "minecraft:" + fluid if yy > bed else top if yy > bed - 3 else "minecraft:" + deep
     return read(b)
 
 
@@ -888,7 +915,7 @@ def _alpine(ground: Ground, new: Dict[Cell, int], look: _Look, seed: int, base: 
             coats[(x, z)] = _Coat("minecraft:snow_block", "minecraft:snow_block", True)
         elif lean > 1.9 - 1.3 * share * tall + patch or share * tall > .75 + .5 * patch:
             gully = rain.get((x, z), 0) > 18 and lean > .6 and patch > -.2
-            coats[(x, z)] = _Coat("minecraft:gravel" if gully and _family(look.top) == "soil" else "", None, True,
+            coats[(x, z)] = _Coat("minecraft:gravel" if gully and _green(look) else "", None, True,
                                   "minecraft:snow[layers=1]" if white is not False and white > -3 and lean < 1.6 else None)
         elif white is not False and white > -3:
             coats[(x, z)] = _Coat(look.top, look.under, False, "minecraft:snow[layers=1]")
@@ -986,7 +1013,7 @@ def canyon(b: Build, ground: Ground, area, depth: Optional[float] = None, width:
             patch = value_noise3(x, 53, z, 5, seed + 125)
             if (x, z) in bottom:
                 if patch > .56:
-                    coats[(x, z)] = _Coat("minecraft:gravel" if patch > .66 or _family(look.top) != "soil" else "minecraft:coarse_dirt", look.under)
+                    coats[(x, z)] = _Coat("minecraft:gravel" if patch > .66 or not _green(look) else "minecraft:coarse_dirt", look.under)
             elif lean > 2 + 1.6 * patch or patch > .7:
                 coats[(x, z)] = _Coat("", None, True)
             elif lean > 1:

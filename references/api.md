@@ -193,7 +193,8 @@ How to use it all: [nature.md](nature.md).
 `nature.terrain(b, x0, z0, x1, z1, base_y, amplitude, scale=24.0, seed=0, surface='grass_block', under='dirt', depth=3, fill='stone', heightmap=None)` — returns `ground`, a dict `{(x, z): surface_y}` that `path`, `pond` and `place_along` use.
 `nature.crag(cx, cz, r, height, reach=14.0, ledges=3, seed=0)` — a `heightmap` for `terrain`: a rocky hill with a flat top of radius `r`, falling to 0 in cliffs and ledges.
 
-`nature.cascade(b, ground, points_xz, width=3, rock=None, gully=4, seed=0)` — a stream that falls from ledge to ledge down the terrain, in its gully; returns the wet cells. Shape the cliffs in the heightmap first.
+`nature.cascade(b, ground, points_xz, width=3, rock=None, gully=4, seed=0)` — a stream that falls from ledge to ledge down the terrain, in its gully; returns the wet cells. Shape the cliffs in the heightmap first. It stops at the lake it meets.
+`nature.basalt(b, cells, ground, height=10, width=3.5, seed=0)` — basalt pillars side by side on the `(x, z)` cells, the tallest in the middle; updates `ground`. For the edge of a sea of lava or a volcanic coast.
 `nature.rock_slopes(b, ground, rock=None, steep=2, seed=0)` — bare rock in strata where the ground is steep, soil untouched where it is flat. Call it right after `terrain`.
 `nature.icicles(b, x, y, z, length, up=False, kind='icicle')` — one icicle (or `"pointed_dripstone"`, `"sulfur_spike"`) from `(x, y, z)` down, with the right shape at each level; stops at what is in its way.
 `nature.undergrowth(b, ground, density=0.25, flowers=('oxeye_daisy', 'cornflower', 'poppy'), seed=0, keep=())` — grass, ferns, flowers and low bushes in drifts, denser at the foot of walls. `keep`: `(x, z)` cells left bare. Call it last.
@@ -210,7 +211,7 @@ How to use it all: [nature.md](nature.md).
 `land.hill(b, ground, area, height=8, seed=0, rock=None)` — a natural hill, highest in the middle of the area, nothing at its limits. `rock`: a block spec for steep faces instead of the rock of the place.
 `land.mountain(b, ground, area, height=None, seed=0, rock=None, snow=None)` — a mountain with ridges and valleys worn by the rain, that lead down to the limits of the area, rivers and houses. `snow`: `True`, `False` or the y where it begins.
 `land.island(b, ground, area, height=None, seed=0, rock=None, snow=None)` — an island in open water, with beaches, rocky capes and shallows; `height` is above the water.
-`land.sea(b, area, y=62, depth=12, seed=0)` — open water with its bed, to start a scene of islands; returns the ground.
+`land.sea(b, area, y=62, depth=12, seed=0, fluid='water')` — open water with its bed, to start a scene of islands; returns the ground. `fluid="lava"`: the sea of the Nether.
 `land.canyon(b, ground, area, depth=None, width=None, path=None, water=False, seed=0, rock=None)` — a winding gorge with walls in steps, level beds of rock and a floor to walk on. `path`: its middle line; `water=True`: a stream.
 `land.cave(b, ground, area, size=None, lush=False, lit=True, seed=0)` — a cave you walk into, with a hall and side chambers; the land above does not move. `lit`: glow lichen where monsters could appear.
 `land.arch(b, ground, area, height=None, seed=0, rock=None)` — a natural arch of rock along the length of the area, on land or in the water.

@@ -34,6 +34,8 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 | "a canyon from here to there" | `land.canyon(b, ground, area, 16, path=[(x, z), (x, z), ...])` |
 | "a cave" | `land.cave(b, ground, area)`; `lush=True` for moss and glow berries; `lit=False` to leave it dark |
 | "an arch", "a rock bridge" | `land.arch(b, ground, area, 20)`: it goes along the length of the area |
+| "a lava lake", "a sea of lava" | in the Nether `land.dig(b, ground, area, 5, water=True)` is lava by itself; from nothing: `land.sea(b, area, fluid="lava")` |
+| "basalt pillars" | `nature.basalt(b, area_cells, ground, 10)` |
 | "a hollow", "dig here" | `land.dig(b, ground, area, 4)` |
 | "widen the river", "a bay" | `land.dig(b, ground, area, 5)` with an area that reaches the water: it comes in at its own level |
 | "a lake", "a pond here" | `land.dig(b, ground, area, 5, water=True)` |
@@ -113,6 +115,12 @@ print(s.push("a cliff here"))                   # after you have looked at the p
    `nature.woods` on the low gentle parts, `nature.undergrowth`, a few `nature.boulders` near the beach, and leave the
    beaches, the crests and the snow empty.
 5. Say what went: compare `len(ground.trees)` before and after, and tell the user if a tree was lost.
+
+## In the Nether
+
+`land.read` looks at what the land is made of. On netherrack, nylium, basalt or blackstone every tool follows: "water" means lava, on
+beds of blackstone and magma; new faces are netherrack, basalt and blackstone; there is no snow, moss, gravel or sand. Keep
+3 blocks between a stream of lava and a path. In the Overworld, a pool of lava is `land.dig` without water, then lava set by hand below the rim.
 
 ## Common mistakes
 

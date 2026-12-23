@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 (2026-12-23)
+
+- **Nether style**, with its palette, shapes and pitfalls, and a new example, `nether_fortress.py`: a black fortress with red roofs on a
+  crag in a lake of lava, with a skull for a gate, a throne hall, a broken bridge and two Nether forests.
+- **The land tools work in the Nether**: on netherrack, nylium, basalt or blackstone, lakes, waterfalls, rivers and torrents are of lava, the
+  new rock is that of the Nether, and no snow, moss or gravel appears. `land.sea(..., fluid="lava")` starts a scene from a sea of lava.
+- Huge crimson and warped fungi (`trees.tree`, `nature.woods`), with their roots, small fungi and hanging vines.
+- `nature.basalt`: pillars side by side, for the edge of the lava or a volcanic coast.
+- `physics` knows what Nether plants need: fungi, roots, sprouts, vines and nether wart, and that a lit portal goes out unless its whole frame is of obsidian.
+- `light.brighten` hangs no lamps under the caps of huge fungi, and plants grow below them; a roof of the same block is still a roof.
+- `nature.cascade` stops at the lake it meets instead of running under it.
+- Nether wart and fire are drawn with their own textures.
+
 ## 0.14.0 (2026-12-23)
 
 - New example, `waterfall_manor.py`: a manor below a waterfall, on land made with the terraforming tools (mountain, waterfall, river, lake), with a

@@ -556,10 +556,10 @@ def model_for(state: str, chain: TextureChain) -> Optional[List[Box]]:
         part = {"up": (0, 0, 8, 8), "down": (8, 0, 16, 8)}         # its sides share one texture
         return [Box(core.frm, core.to, {f: core.faces[f]}, geo=(*_face_geometry(core, f)[:3], part.get(f, (0, 8, 8, 16))))
                 for f in FACES]
-    if short in ("wheat", "carrots", "potatoes", "beetroots"):
-        age = int(props.get("age", "7" if short != "beetroots" else "3"))
-        stage = age if short in ("wheat", "beetroots") else (0, 0, 1, 1, 2, 2, 2, 3)[min(age, 7)]
-        tex = _first(chain, [f"{short}_stage{stage}"])
+    if short in ("wheat", "carrots", "potatoes", "beetroots", "nether_wart", "fire", "soul_fire"):
+        age = int(props.get("age", "3" if short in ("beetroots", "nether_wart") else "7"))
+        stage = (0, 1, 1, 2)[min(age, 3)] if short == "nether_wart" else age if short in ("wheat", "beetroots") else (0, 0, 1, 1, 2, 2, 2, 3)[min(age, 7)]
+        tex = _first(chain, [f"{short}_0" if "fire" in short else f"{short}_stage{stage}"])
         if not tex:
             return None
         return [_box((0, 0, 4), (16, 16, 4.5), tex, chain), _box((0, 0, 11.5), (16, 16, 12), tex, chain),

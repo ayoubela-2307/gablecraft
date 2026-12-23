@@ -10,6 +10,7 @@ Monsters appear wherever block light is 0: every indoor floor needs some, attics
 - `interiors.furnish` hangs lanterns in the rooms it furnishes. **Finish every build with `light.brighten(b)`**: it finds
   the dark places that remain and hangs a lantern in each, on a chain when the ceiling is high, never in a doorway.
 - `lint` says `dark` when some are left. `light.dark(b)` lists them.
+- In the Nether some monsters appear up to a light of 11: see the [nether](styles/nether.md) style.
 - Other lamps: `light.brighten(b, "soul_lantern")` in the Nether style or near ice (it does not melt it).
 - A file the user already has: `mcbuild light castle.litematic "castle lit.litematic"`.
 - Outside, a lamp at each door and every 6 to 9 blocks along the paths (`props.lamp_post`).
@@ -26,7 +27,7 @@ As soon as something moves next to a block, the game checks it. `lint` reports i
 
 Mistakes everybody makes: a lantern hanging from a **top slab or an upside-down stair** (nothing to hang from: their lower face
 is not at the edge of the block), a torch on a stair, flowers on stone or on a path, sand or gravel over a void, a banner on a
-fence's empty side. `physics.mend(b)` turns lanterns over, makes sand into sandstone, keeps leaves from decaying, and
+fence's empty side, crying obsidian in the frame of a lit portal. `physics.mend(b)` turns lanterns over, makes sand into sandstone, keeps leaves from decaying, and
 removes what cannot hold. Doors and ladders are left to you.
 
 ## Only the blocks the player has

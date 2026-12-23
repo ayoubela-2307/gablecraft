@@ -178,7 +178,8 @@ about 100 blocks wide: more detail per part, slower and costlier.
 [alpine](references/styles/alpine.md) (`references/styles/alpine.md`),
 [nordic](references/styles/nordic.md) (`references/styles/nordic.md`),
 [desert](references/styles/desert.md) (`references/styles/desert.md`),
-[frozen](references/styles/frozen.md) (`references/styles/frozen.md`).
+[frozen](references/styles/frozen.md) (`references/styles/frozen.md`),
+[nether](references/styles/nether.md) (`references/styles/nether.md`: black fortresses over lava, and how the land tools work in the Nether).
 For another style, start from the closest one and change the palette and roof shapes, after
 looking at real examples if you can ([references/studying-builds.md](references/studying-builds.md)).
 
@@ -199,6 +200,7 @@ from zero; for something with no recipe, combine the closest ones.
 **Worked examples** (`examples/gallery/`, complete scripts, no need to read them whole: find the part you need):
 `windmill_farm.py` (tower mill and sails, gambrel barn, fields), `wizard_cliff.py` (cliffs, river, waterfall, towers, hanging
 bridge), `paris_corner.py` (city block, mansard and dome, shop front, courtyard), `coaching_inn.py` (inn around a yard, coach passage, gallery),
+`nether_fortress.py` (crag in a lake of lava, basalt mountain, Nether forests; curtain walls, skull gate, keep with throne hall, bridges),
 `waterfall_manor.py` (terraformed land: mountain, waterfall, river, lake; L-shaped manor on a terrace, water mill, jetty),
 `castle_on_hill.py` (wards that follow the hill, slanted curtain walls, ravine, drawbridge, climbing road), `fishing_village.py` (quay,
 jetties, boats, lighthouse, net huts, streets on a slope), `modern_house.py` (crossed volumes, modern furniture, pool, carport),

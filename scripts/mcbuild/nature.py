@@ -1,5 +1,6 @@
 """Nature: trees, woods, rocks, bushes, terrain, trails, ponds and overgrowth (all deterministic by seed)."""
 import math
+from collections import Counter
 from typing import Dict, List, Optional, Tuple
 
 from .build import Build
@@ -138,8 +139,13 @@ def _worn(b, x, y, z) -> bool:
 
 def boulders(b: Build, x: int, z: int, ground: Dict, size: float = 2.0, n: int = 3, seed: int = 0, palette=None) -> int:
     """A group of rocks as nature leaves them: a big one half buried, smaller ones beside it, pebbles
-    and ferns at the foot. Rocks of one scene should share the same palette."""
+    and ferns at the foot. Rocks of one scene should share the same palette (by default grey stone and moss, blackstone
+    and basalt in the Nether)."""
     rng, count = _Rng(seed, 78), 0
+    nether = (x, z) in ground and b.get(x, ground[(x, z)], z).partition("[")[0][10:] in _NETHER
+    pebble = "polished_blackstone_button" if nether else "stone_button"
+    if nether and palette is None:
+        palette = Material([("blackstone", 4), ("basalt[axis=y]", 2), ("netherrack", 1)], scale=2.0, seed=seed)
     spots = [(x, z, size)]
     turn = rng() * 2 * math.pi
     for i in range(max(0, n - 1)):
@@ -160,8 +166,8 @@ def boulders(b: Build, x: int, z: int, ground: Dict, size: float = 2.0, n: int =
         v = hash01(cx, 8, cz, seed)
         if touching and v < 0.5:
             soft = b.get(cx, y, cz).partition("[")[0][10:] in _SOIL
-            b.set(cx, y + 1, cz, "stone_button[face=floor,facing=north]" if v < 0.18 else "fern" if soft and v < 0.4 else
-                  "short_grass" if soft else "stone_button[face=floor,facing=east]")
+            b.set(cx, y + 1, cz, f"{pebble}[face=floor,facing=north]" if v < 0.18 else "fern" if soft and v < 0.4 else
+                  "short_grass" if soft else f"{pebble}[face=floor,facing=east]")
             count += 1
     return count
 
@@ -345,7 +351,7 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
     shore at water level, ends closed by the bank. Updates `ground` (the bed under water) and returns the wet
     (x, z) cells. decor: reeds, lily pads, seagrass and pebbles. Call it right after terrain(); start and end
     it inside the terrain, or at its edge where the build will meet other water. With the ground of land.read, a
-    river that starts or ends in a lake or a pool takes its level and joins it."""
+    river that starts or ends in a lake or a pool takes its level and joins it, and one in the Nether is lava."""
     if width < 2:
         raise ValueError("a river is at least 2 wide (use cascade for a stream)")
     if len(points_xz) < 2:
@@ -374,8 +380,14 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
         if c not in there and high > level:
             held[c] = high
     wet -= held.keys()
+    fluid, meadow, earth = getattr(ground, "fluid", "minecraft:water"), resolve("grass_block"), "minecraft:dirt"
     bed = Material([("sand", 3), ("gravel", 2), ("clay", 1), ("dirt", 1)], scale=3.0, seed=seed)
     shore_mat = Material([("sand", 2), ("gravel", 1), ("mud", 1), ("coarse_dirt", 1), ("grass_block", 2)], scale=2.5, seed=seed + 1)
+    if fluid == "minecraft:lava":                    # the Nether
+        from .land import LAVA_BED
+        bed, earth, decor = Material(LAVA_BED, scale=3.0, seed=seed), "minecraft:netherrack", False
+        shore_mat = Material([("netherrack", 3), ("blackstone", 2), ("magma_block", 1)], scale=2.5, seed=seed + 1)
+        meadow = resolve(Counter(b.blocks[(x, ground[(x, z)], z)] for x, z in near if (x, z) not in there).most_common(1)[0][0])
     for (x, z), (d, h) in near.items():
         old = ground[(x, z)]
         if (x, z) in there:
@@ -386,19 +398,19 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
             for yy in range(level + 1, old + 1):
                 b.blocks[(x, yy, z)] = "minecraft:air"
             for yy in range(bottom + 1, level + 1):
-                b.blocks[(x, yy, z)] = "minecraft:water"
+                b.blocks[(x, yy, z)] = fluid
             b.blocks[(x, bottom, z)] = bed(x, bottom, z)
             if b.get(x, bottom - 1, z) == "minecraft:air":
-                b.blocks[(x, bottom - 1, z)] = "minecraft:dirt"
+                b.blocks[(x, bottom - 1, z)] = earth
             ground[(x, z)] = bottom
         else:
             top = max(level, held.get((x, z), level), min(old, level + int((d - h) * 1.2)))
             for yy in range(top + 1, old + 1):
                 b.blocks[(x, yy, z)] = "minecraft:air"
             if top < old or d - h < 1.6:
-                b.blocks[(x, top, z)] = shore_mat(x, top, z) if d - h < 2.2 else resolve("grass_block")(x, top, z)
+                b.blocks[(x, top, z)] = shore_mat(x, top, z) if d - h < 2.2 else meadow(x, top, z)
             if b.get(x, top - 1, z) == "minecraft:air":
-                b.blocks[(x, top - 1, z)] = "minecraft:dirt"
+                b.blocks[(x, top - 1, z)] = earth
             ground[(x, z)] = top
     if decor:
         shore = [c for c in near if c not in wet and c not in there and any((c[0] + i, c[1] + j) in wet for i in (-1, 0, 1) for j in (-1, 0, 1))]
@@ -410,6 +422,8 @@ def river(b: Build, ground: Dict, points_xz, width: float = 5, depth: int = 2, s
 
 def _pond_life(b: Build, pond_cells, shore, ground: Dict, wl: int, seed: int) -> int:
     count = 0
+    if getattr(ground, "fluid", "") == "minecraft:lava":
+        return count
     for x, z in pond_cells:
         v, patch = hash01(x, 1, z, seed), value_noise3(x, 1, z, 4.0, seed + 3)
         if v < 0.34 * (patch > 0.55) and _is_air(b, x, wl + 1, z):
@@ -456,6 +470,56 @@ def crag(cx: float, cz: float, r: float, height: int, reach: float = 14.0, ledge
     return at
 
 
+def basalt(b: Build, cells, ground: Dict, height: int = 10, width: float = 3.5, seed: int = 0) -> int:
+    """Basalt pillars side by side, as in the deltas of the Nether or on a volcanic coast: each about `width` blocks
+    wide and level on top, the tallest (`height`) in the middle of the cells. They stand on the ground, which is
+    updated; buildings are left alone. Returns the number of blocks."""
+    if height < 1 or width < 1:
+        raise ValueError("basalt needs a height and a width of 1 or more")
+    built = getattr(ground, "built", set())
+    cells = {c for c in cells if c in ground and c not in built}
+    depth, ring = {}, sorted(c for c in cells if any((c[0] + i, c[1] + j) not in cells for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+    k = 1
+    while ring:                                          # how far each cell is from the edge
+        for c in ring:
+            depth[c] = k
+        k += 1
+        ring = sorted({(x + i, z + j) for x, z in ring for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} & cells - depth.keys())
+    deep = max(depth.values(), default=1)
+    pillars: Dict[Tuple[int, int], list] = {}
+    for x, z in sorted(cells):
+        i, j = math.floor(x / width), math.floor(z / width)
+        best = min(((x - (p + 0.15 + 0.7 * hash01(p, 1, q, seed)) * width) ** 2 + (z - (q + 0.15 + 0.7 * hash01(p, 2, q, seed)) * width) ** 2, p, q)
+                   for p in range(i - 1, i + 2) for q in range(j - 1, j + 2))
+        pillars.setdefault(best[1:], []).append((x, z))
+    count = 0
+    for (p, q), own in pillars.items():
+        inner = sum(depth[c] for c in own) / len(own) / deep
+        tall = height * min(1.0, 0.15 + inner) * (0.45 + 0.55 * hash01(p, 3, q, seed))
+        top = round(sum(ground[c] for c in own) / len(own) + tall)
+        cap = "minecraft:smooth_basalt" if hash01(p, 4, q, seed) < 0.4 else "minecraft:basalt[axis=y]"
+        for x, z in own:
+            low, high = ground[(x, z)], min(top, ground[(x, z)] + height)
+            free = low
+            while free < high and _soft_at(b, x, free + 1, z):
+                free += 1
+            for y in range(low + 1, free + 1):
+                b.blocks[(x, y, z)] = cap if y == free else "minecraft:basalt[axis=y]"
+                count += 1
+            if free > low:
+                ground[(x, z)] = free
+                getattr(ground, "water", {}).pop((x, z), None)
+                above = b.blocks.get((x, free + 1, z), "")
+                if above and _is_plant(above):           # what grew on the old ground
+                    b.blocks[(x, free + 1, z)] = "minecraft:air"
+    return count
+
+
+def _soft_at(b: Build, x, y, z) -> bool:
+    s = b.get(x, y, z)
+    return s == "minecraft:air" or _is_plant(s) or s.startswith(("minecraft:water", "minecraft:lava"))
+
+
 def rock_slopes(b: Build, ground: Dict, rock=None, steep: int = 2, seed: int = 0) -> int:
     """Bare rock where terrain is steep, untouched soil where it is flat. A cell is steep
     when a neighbour is `steep` or more blocks lower. The default rock lies in gently tilted
@@ -484,10 +548,15 @@ def cascade(b: Build, ground: Dict, points_xz, width: float = 3, rock=None, gull
     point, beside the pool or the river it feeds). The ground decides: it runs on the flat parts and falls where the slope is
     steep, so shape cliffs and ledges in the heightmap first. It cuts a gully `gully` blocks wide on each side, stays inside
     rock banks (nothing spills when the game updates the water) and leaves boulders where it lands.
-    Updates ground (to the stream bed) and returns the wet cells. Call it before planting."""
+    Updates ground (to the stream bed) and returns the wet cells. Call it before planting. In the Nether (the ground of
+    `land.read`) it is a stream of lava."""
     if width < 1 or len(points_xz) < 2:
         raise ValueError("cascade needs a width of 1 or more and at least two points")
-    stone = resolve(rock or Material([("stone", 3), ("andesite", 3), ("cobblestone", 1), ("mossy_cobblestone", 1)], scale=2.0, seed=seed))
+    fluid, mossy = getattr(ground, "fluid", "minecraft:water"), "mossy_cobblestone"
+    grey = [("stone", 3), ("andesite", 3), ("cobblestone", 1), ("mossy_cobblestone", 1)]
+    if fluid == "minecraft:lava":
+        grey, mossy = [("blackstone", 3), ("basalt[axis=y]", 2), ("netherrack", 1), ("magma_block", 1)], "magma_block"
+    stone = resolve(rock or Material(grey, scale=2.0, seed=seed))
     mid = []
     for (ax, az), (bx, bz) in zip(points_xz, points_xz[1:]):
         n = max(1, int(2 * math.hypot(bx - ax, bz - az)))
@@ -499,8 +568,9 @@ def cascade(b: Build, ground: Dict, points_xz, width: float = 3, rock=None, gull
             size = math.hypot(px, pz) or 1
             mid.append((x + px / size * sway, z + pz / size * sway))
     level, lev = None, []
+    there = getattr(ground, "water", {})                     # the lake it meets: it ends there
     for x, z in mid:
-        here = ground.get((round(x), round(z)))
+        here = there.get((round(x), round(z)), ground.get((round(x), round(z))))
         level = here if level is None else level if here is None else min(level, here)
         lev.append(level)
     if level is None:
@@ -511,9 +581,11 @@ def cascade(b: Build, ground: Dict, points_xz, width: float = 3, rock=None, gull
         for cx in range(math.floor(x - reach), math.ceil(x + reach) + 1):
             for cz in range(math.floor(z - reach), math.ceil(z + reach) + 1):
                 d = math.hypot(cx - x, cz - z)
-                if (cx, cz) in ground and d <= reach and d < near.get((cx, cz), (99, 0))[0]:
+                if (cx, cz) in ground and (cx, cz) not in there and d <= reach and d < near.get((cx, cz), (99, 0))[0]:
                     near[(cx, cz)] = (d, i)
     wet = {c: lev[i] for c, (d, i) in near.items() if d <= width / 2 + 0.9 * (value_noise3(c[0], 3, c[1], 3.0, seed + 2) - 0.5)}
+    for c in wet:                                            # the last fall lands level with the lake
+        wet[c] = min([wet[c]] + [there[n] for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)) if n in there])
 
     def surface(c, y):
         """Move the ground of a cell to y, in rock."""
@@ -533,38 +605,59 @@ def cascade(b: Build, ground: Dict, points_xz, width: float = 3, rock=None, gull
     for c, y in wet.items():                                 # banks: never lower than the water beside them
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             n = (c[0] + dx, c[1] + dz)
-            if n in ground and n not in wet and ground[n] < y:
+            if n in ground and n not in wet and n not in there and ground[n] < y:
                 surface(n, y + (hash01(n[0], 0, n[1], seed + 4) < 0.35))
     for c, y in wet.items():
         surface(c, y - 1)
-        b.set(c[0], y, c[1], "water")
+        b.set(c[0], y, c[1], fluid)
     for (x, z), y in wet.items():                            # the falls, against the rock of the higher cells
         high = max(wet.get((x + dx, z + dz), y) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         for yy in range(y + 1, high + 1):
-            b.set(x, yy, z, "water[level=1]" if yy == high else "water[level=8]")
+            b.set(x, yy, z, fluid + ("[level=1]" if yy == high else "[level=8]"))
         if high - y < 3:
             continue
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):    # what the water has brought down
             n = (x + dx, z + dz)
-            if n in ground and n not in wet and ground[n] <= y + 1 and hash01(n[0], 1, n[1], seed + 5) < 0.7:
+            if n in ground and n not in wet and n not in there and ground[n] <= y + 1 and hash01(n[0], 1, n[1], seed + 5) < 0.7:
                 for yy in range(ground[n] + 1, y + 2 + int(2 * hash01(n[0], 2, n[1], seed + 5))):
-                    b.set(n[0], yy, n[1], "mossy_cobblestone" if hash01(n[0], yy, n[1], seed + 6) < 0.5 else stone(n[0], yy, n[1]))
+                    b.set(n[0], yy, n[1], mossy if hash01(n[0], yy, n[1], seed + 6) < 0.5 else stone(n[0], yy, n[1]))
+    there.update(wet)
     return set(wet)
 
 
 _SOIL = ("grass_block", "podzol", "moss_block", "mycelium")
+_NYLIUM = ("crimson_nylium", "warped_nylium")
+_NETHER = _NYLIUM + ("netherrack", "soul_soil", "soul_sand", "blackstone", "basalt", "smooth_basalt", "magma_block")
+PATH = ("dirt_path", "dirt_path", "coarse_dirt", "rooted_dirt")
+NETHER_PATH = ("soul_soil", "soul_soil", "blackstone", "netherrack")
+
+
+def _nether_plant(b: Build, x, y, z, soil: str, v: float) -> int:
+    """What grows on this nylium, in (x, y, z)."""
+    if soil == "crimson_nylium":
+        b.set(x, y, z, "crimson_fungus" if v < 0.13 else "crimson_roots")
+    elif v < 0.13:                                       # vines that climb out of the ground
+        long = 1 + int(v * 38)
+        while long > 1 and not all(_is_air(b, x, y + k, z) for k in range(long)):
+            long -= 1
+        for k in range(long):
+            b.set(x, y + k, z, "twisting_vines_plant" if k < long - 1 else "twisting_vines[age=25]")
+        return long
+    else:
+        b.set(x, y, z, "warped_fungus" if v < 0.24 else "nether_sprouts" if v < 0.62 else "warped_roots")
+    return 1
 
 
 def undergrowth(b: Build, ground: Dict, density: float = 0.25, flowers=("oxeye_daisy", "cornflower", "poppy"),
                 seed: int = 0, keep=()) -> int:
     """Planting in drifts, not confetti: grass and ferns grow in patches, each flower kind in
     its own patch, and everything gathers at the foot of walls, trunks and rocks. Plants only
-    grow into air on grass. density: rough share of the open grass that gets a plant. keep: (x, z)
+    grow into air on grass; on nylium they are roots, small fungi and vines of the Nether. density: rough share of the open grass that gets a plant. keep: (x, z)
     cells left bare."""
     count, keep = 0, set(keep)
     for (x, z), y in ground.items():
-        soil = b.blocks.get((x, y, z), "")
-        if soil.partition("[")[0].replace("minecraft:", "") not in _SOIL or not _is_air(b, x, y + 1, z) or (x, z) in keep or _covered(b, x, y + 1, z):
+        soil = b.blocks.get((x, y, z), "").partition("[")[0].replace("minecraft:", "")
+        if soil not in _SOIL + _NYLIUM or not _is_air(b, x, y + 1, z) or (x, z) in keep or _covered(b, x, y + 1, z):
             continue
         beside = [b.get(x + dx, y + 1, z + dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))]
         if any("_stairs" in s and f"facing={side}" in s and "half=bottom" in s for s, side in zip(beside, ("east", "west", "south", "north"))):
@@ -577,6 +670,9 @@ def undergrowth(b: Build, ground: Dict, density: float = 0.25, flowers=("oxeye_d
         if hash01(x, y, z, seed + 3) >= chance:
             continue
         v = hash01(x, y, z, seed + 4)
+        if soil in _NYLIUM:
+            count += _nether_plant(b, x, y + 1, z, soil, v)
+            continue
         if flowers and value_noise3(x, 0, z, 4.0, seed + 5) > 0.68:
             patch = int(value_noise3(x, 0, z, 18.0, seed + 6) * len(flowers))
             plant = flowers[min(patch, len(flowers) - 1)]
@@ -601,7 +697,7 @@ def _covered(b: Build, x, y, z, reach: int = 16) -> bool:
     from .connect import is_full
     for yy in range(y + 1, y + reach + 1):
         s = b.blocks.get((x, yy, z))
-        if s is not None and s != "minecraft:air" and not s.partition("[")[0].endswith(("_log", "_wood", "_leaves")) and \
+        if s is not None and s != "minecraft:air" and not s.partition("[")[0].endswith(("_log", "_wood", "_leaves", "_hyphae", "_stem", "_wart_block", "shroomlight")) and \
                 (is_full(s) or "_stairs" in s or "_slab" in s):
             return True
     return False
@@ -640,11 +736,12 @@ def _door_near(b: Build, x: int, y: int, z: int) -> bool:
     return any("_door[" in b.get(x + i, y + j, z + k) for i in (-2, -1, 0, 1, 2) for j in (0, 1) for k in (-2, -1, 0, 1, 2))
 
 
-def trail(b: Build, points_xz, ground: Dict, width: int = 3, mix=("dirt_path", "dirt_path", "coarse_dirt", "rooted_dirt"),
+def trail(b: Build, points_xz, ground: Dict, width: int = 3, mix=PATH,
           stones="gravel", edge: bool = True, seed: int = 0) -> int:
     """A path worn by feet: it curves through the points, its width wavers and its rim frays into
     the grass. mix: from the trodden middle to the rim, in soft patches; stones: a few spots of
-    another block (None for none). edge: pebbles, tufts and low stones along it."""
+    another block (None for none). edge: pebbles, tufts and low stones along it. In the Nether the default
+    mix is soul soil and blackstone, and roots grow along it."""
     if width < 1 or len(points_xz) < 2:
         raise ValueError("a trail needs a width >= 1 and two points or more")
     pts = [points_xz[0], *points_xz, points_xz[-1]]
@@ -665,18 +762,22 @@ def trail(b: Build, points_xz, ground: Dict, width: int = 3, mix=("dirt_path", "
     count = 0
     for (x, z), d in sorted(near.items()):
         y = ground.get((x, z))
-        if y is None or d > 1.5 or b.get(x, y, z).partition("[")[0][10:] not in _SOIL + ("dirt", "coarse_dirt", "sand", "gravel", "rooted_dirt", "dirt_path", "snow_block"):
+        soil = "" if y is None else b.get(x, y, z).partition("[")[0][10:]
+        if d > 1.5 or soil not in _SOIL + _NETHER + ("dirt", "coarse_dirt", "sand", "gravel", "rooted_dirt", "dirt_path", "snow_block"):
             continue
+        blend = NETHER_PATH if mix == PATH and soil in _NETHER else mix
         v = hash01(x, y, z, seed)
         if d <= 1 and not (d > 0.72 and v < 0.35):
             wear = d * 0.75 + 0.75 * (value_noise3(x, 3, z, 2.4, seed + 1) - 0.4) + 0.12 * (v - 0.5)
             spot = stones and value_noise3(x, 4, z, 1.8, seed + 2) > 0.86
-            b.set(x, y, z, stones if spot else mix[min(len(mix) - 1, max(0, int(wear * len(mix))))])
+            b.set(x, y, z, stones if spot else blend[min(len(blend) - 1, max(0, int(wear * len(blend))))])
             on = b.get(x, y + 1, z)                      # plants, and the pebbles of a trail that crosses this one
             if _is_plant(on) and "leaves" not in on or "_button[face=floor" in on or "mossy_cobblestone_slab[type=bottom" in on:
                 b.set(x, y + 1, z, "air")
             count += 1
-        elif edge and d > 0.9 and not _door_near(b, x, y + 1, z) and _is_air(b, x, y + 1, z) and v < 0.24 and b.get(x, y, z).partition("[")[0][10:] in _SOIL:
+        elif edge and d > 0.9 and not _door_near(b, x, y + 1, z) and _is_air(b, x, y + 1, z) and v < 0.24 and soil in _NYLIUM:
+            count += _nether_plant(b, x, y + 1, z, soil, hash01(x, y, z, seed + 5))
+        elif edge and d > 0.9 and not _door_near(b, x, y + 1, z) and _is_air(b, x, y + 1, z) and v < 0.24 and soil in _SOIL:
             b.set(x, y + 1, z, "short_grass" if v < 0.12 else "stone_button[face=floor,facing=north]" if v < 0.17 else "fern" if v < 0.22 else "mossy_cobblestone_slab[type=bottom]")
             count += 1
     return count
@@ -707,7 +808,7 @@ def woods(b: Build, ground: Dict, kinds=("oak", "birch"), density: float = 0.6, 
         m = {"small": 2, "medium": 2, "large": 4, "huge": 6}[size]             # roots need ground all round
         near = [(x + dx, z + dz) for dx in (-1, 0, 1, 2) for dz in (-1, 0, 1, 2)]
         if any((x + dx, z + dz) not in ground for dx in (-m, m) for dz in (-m, m)) or \
-                any(c not in ground or abs(ground[c] - y) > 1 for c in near) or b.get(x, y, z).partition("[")[0][10:] not in _SOIL + ("dirt", "coarse_dirt", "sand", "mud"):
+                any(c not in ground or abs(ground[c] - y) > 1 for c in near) or b.get(x, y, z).partition("[")[0][10:] not in _SOIL + _NYLIUM + ("dirt", "coarse_dirt", "sand", "mud"):
             continue
         r = int(room * 0.45) + 1
         if any((x + dx, z + dz) in blocked or (x + dx, z + dz) in keep for dx in range(-r, r + 1) for dz in range(-r, r + 1)):
@@ -716,6 +817,8 @@ def woods(b: Build, ground: Dict, kinds=("oak", "birch"), density: float = 0.6, 
             continue
         grove = value_noise3(x, 6, z, 16.0, seed + 2)    # each kind keeps to its own groves
         kind = kinds[min(len(kinds) - 1, int((0.75 * grove + 0.25 * hash01(x, 13, z, seed)) * len(kinds)))]
+        own = b.get(x, y, z).partition("[")[0][10:-7]
+        kind = own if own in ("crimson", "warped") and own in kinds else kind                  # fungi keep to their own nylium
         tree(b, x, y + 1, z, kind, size=size, seed=seed * 131 + len(placed))
         placed.append((x, y + 1, z, kind, size))
     if floor:
@@ -736,10 +839,17 @@ def _under_trees(b: Build, ground: Dict, placed, litter: bool, seed: int) -> Non
         for x in range(math.floor(tx - reach - 1), math.ceil(tx + reach + 1) + 1):
             for z in range(math.floor(tz - reach - 1), math.ceil(tz + reach + 1) + 1):
                 y = ground.get((x, z))
-                if y is None or b.get(x, y, z).partition("[")[0][10:] != "grass_block":
+                soil = "" if y is None else b.get(x, y, z).partition("[")[0][10:]
+                if soil not in ("grass_block",) + _NYLIUM:
                     continue
                 d = math.hypot(x - tx, z - tz) / reach + 0.7 * (value_noise3(x, 7, z, 2.5, seed) - 0.5)
                 v, up = hash01(x, 14, z, seed), _is_air(b, x, y + 1, z)
+                if soil in _NYLIUM:
+                    if up and d < 1 and v < 0.25:
+                        b.set(x, y, z, "netherrack")
+                    elif up and d < 1.5 and hash01(x, 15, z, seed) < 0.3:
+                        _nether_plant(b, x, y + 1, z, soil, hash01(x, 16, z, seed))
+                    continue
                 if d < 1:
                     if kind in conifer:
                         b.set(x, y, z, "podzol" if v < 0.75 else "coarse_dirt")
@@ -754,7 +864,7 @@ def _under_trees(b: Build, ground: Dict, placed, litter: bool, seed: int) -> Non
                     b.set(x, y + 1, z, f"pink_petals[facing={('north', 'south', 'east', 'west')[int(w * 40) % 4]},flower_amount={1 + int(w * 400) % 4}]")
                 elif b.get(x, y, z).partition("[")[0][10:] in _SOIL and w < 0.46:
                     b.set(x, y + 1, z, "fern" if w < 0.4 else "short_grass" if w < 0.445 else "brown_mushroom")
-        if i % 9 == 4:                                   # an old trunk on the ground now and then
+        if i % 9 == 4 and kind not in ("crimson", "warped"):                                   # an old trunk on the ground now and then
             for facing, (dx, dz) in (("east", (1, 0)), ("south", (0, 1)), ("west", (-1, 0)), ("north", (0, -1))):
                 a = (tx + dx * 2 + dz * 2, tz + dz * 2 + dx * 2)
                 run = [(a[0] + dx * k, a[1] + dz * k) for k in range(8)]
