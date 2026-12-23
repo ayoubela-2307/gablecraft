@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1 (2026-12-23)
+
+- In the 3D editor and the renders with the game's own textures, redstone dust is red again (it was green), dead leaves are brown, melon and
+  pumpkin stems turn yellow as they grow, and pale oak leaves, powder snow and the blade of the stonecutter are no longer green.
+
 ## 0.16.0 (2026-12-23)
 
 - **Redstone inside a build** (`machines`, guide `references/machines.md`): `secret_door` hides a door two wide and two high in a wall or a cliff,

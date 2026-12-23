@@ -58,6 +58,8 @@ GRASS_TINT = (145, 189, 89)
 FOLIAGE_TINT = (119, 171, 47)
 NO_TINT = ("pale_oak_leaves", "cherry_leaves", "azalea_leaves", "flowering_azalea_leaves")
 TINTS = {"water_still": (63, 118, 228), "mangrove_leaves": (146, 198, 72), "spruce_leaves": (97, 153, 97), "birch_leaves": (128, 167, 85)}
+OWN_TINTS = {"attached_melon_stem": (224, 199, 28), "attached_pumpkin_stem": (224, 199, 28), "leaf_litter": (163, 117, 70), "lily_pad": (32, 128, 48)}
+GRASSY = {"grass_block", "short_grass", "tall_grass", "fern", "large_fern", "potted_fern", "bush", "pink_petals", "wildflowers", "sugar_cane"}
 TINTABLE = ("leaves", "grass_block_top", "short_grass", "tall_grass", "fern", "vine", "lily_pad",
             "sugar_cane", "water_still")
 
@@ -94,6 +96,25 @@ def _first(chain: TextureChain, names) -> Optional[str]:
         if n and _has(chain, n):
             return n
     return None
+
+
+def grey(name: str, chain: TextureChain) -> bool:
+    """A texture without a colour of its own: the game brings it."""
+    tex = chain.get(name)
+    if tex is None:
+        return False
+    r, g, b, _ = tex.average()
+    return max(r, g, b) - min(r, g, b) < 25
+
+
+def own_tint(short: str, props: Dict[str, str]) -> Optional[tuple]:
+    """The colour the game gives to this very block, whatever the biome."""
+    if short == "redstone_wire":
+        return redstone.glow(props)
+    if short in ("melon_stem", "pumpkin_stem"):
+        age = int(props.get("age", "0"))
+        return age * 32, 255 - age * 8, age * 4
+    return OWN_TINTS.get(short)
 
 
 def _tint_for(tex_name: str, chain: TextureChain) -> Optional[tuple]:
@@ -385,6 +406,15 @@ def _furniture(short: str, props: Dict[str, str], chain: TextureChain) -> Option
 
 def model_for(state: str, chain: TextureChain) -> Optional[List[Box]]:
     name, props = parse_state(state)
+    boxes, short = _model(name, props, chain), name.partition(":")[2]
+    tint = own_tint(short, props) if boxes and short != "redstone_wire" else None
+    if tint:
+        for box in boxes:
+            box.tint = {f: tint for f, tex in box.faces.items() if grey(tex, chain)} or None
+    return boxes
+
+
+def _model(name: str, props: Dict[str, str], chain: TextureChain) -> Optional[List[Box]]:
     namespace, _, short = name.partition(":")
     if short in AIRS:
         return []

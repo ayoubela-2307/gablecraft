@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 
 from ..blockstate import AIR, parse_state
 from . import entities
-from .models import GRASS_TINT, Box, _tint_for, model_for
+from .models import GRASS_TINT, GRASSY, Box, _tint_for, grey, model_for, own_tint
 from .raster import _face_geometry
 from .textures import TextureChain
 
@@ -112,7 +112,7 @@ def _official(state: str, chain: TextureChain) -> Optional[List[dict]]:
         return None
     out: List[dict] = []
     for part in _parts(data, props):
-        out += _model_quads(part, chain)
+        out += _model_quads(part, chain, short, props)
     return out or None
 
 
@@ -196,7 +196,7 @@ def _quarter(p, x: int, y: int, z: int = 0):
     return a, b, c
 
 
-def _model_quads(part: dict, chain: TextureChain) -> List[dict]:
+def _model_quads(part: dict, chain: TextureChain, short: str, props: Dict[str, str]) -> List[dict]:
     elements, textures = _resolve(part.get("model", ""), chain)
     qx, qy, qz = (int(part.get(k, 0)) // 90 % 4 for k in "xyz")
     out = []
@@ -226,8 +226,8 @@ def _model_quads(part: dict, chain: TextureChain) -> List[dict]:
                     uv = [16 * c for p in points for c in _flat_uv(p, side)]
             pos = [round(v, 5) for p in points for v in p]
             tint = _tint_for(tex.split("/", 1)[-1], chain)
-            if tint is None and "tintindex" in f and _grey(tex, chain):
-                tint = GRASS_TINT
+            if "tintindex" in f and (short == "redstone_wire" or grey(tex, chain)):
+                tint = own_tint(short, props) or tint or (GRASS_TINT if short in GRASSY else None)
             lit = side if el.get("shade", True) and "shade_direction_override" not in el else 0
             out.append({"pos": pos, "uv": [c / 16 for c in uv], "tex": tex, "tint": list(tint or (255, 255, 255)),
                         "face": lit, "cull": -1 if rot else _on_side(pos, side)})
@@ -237,8 +237,3 @@ def _model_quads(part: dict, chain: TextureChain) -> List[dict]:
 def _flat_uv(p, side: int):
     x, y, z = p
     return ((x, z), (x, 1 - z), (1 - x, 1 - y), (x, 1 - y), (1 - z, 1 - y), (z, 1 - y))[side]
-
-
-def _grey(tex: str, chain: TextureChain) -> bool:
-    r, g, b, _ = chain.get(tex).average()
-    return max(r, g, b) - min(r, g, b) < 25
