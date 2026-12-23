@@ -9,7 +9,7 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from ..blockstate import parse_state
-from . import chests, entities
+from . import chests, entities, redstone
 from .textures import TextureChain
 
 FACES = ("up", "down", "north", "south", "east", "west")
@@ -395,6 +395,9 @@ def model_for(state: str, chain: TextureChain) -> Optional[List[Box]]:
     drawn_apart = entities.boxes(short, props, chain)
     if drawn_apart:
         return drawn_apart
+    circuit = redstone.boxes(short, props, chain)
+    if circuit:
+        return circuit
 
     if short.endswith("_stairs"):
         tex = _material(short, chain)

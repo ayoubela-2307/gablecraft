@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0 (2026-12-23)
+
+- **Redstone inside a build** (`machines`, guide `references/machines.md`): `secret_door` hides a door two wide and two high in a wall or a cliff,
+  opened and closed by a button on each side; `fit` sets a circuit from a file in a wall with the blocks of that wall; `dust` lays redstone with
+  its real connections; `keep`, called last, puts back what lamps, plants or paint changed in a machine, and the lint says when one is damaged.
+- Pistons, observers, droppers, dispensers, repeaters, comparators, redstone dust and lit copper bulbs are drawn with their own shapes and textures in the renders.
+- The three formats keep what a lit comparator gives: a machine saved while it is on stays on once pasted.
+- `light.brighten` hangs its lamps beside a machine, never in it, and `light.dark` no longer counts dust, buttons or rails, where the game puts no monster.
+- A path or a field under a slab, a step, a fence, a chest or a campfire is saved as dirt, as the game would make it.
+
 ## 0.15.0 (2026-12-23)
 
 - **Nether style**, with its palette, shapes and pitfalls, and a new example, `nether_fortress.py`: a black fortress with red roofs on a

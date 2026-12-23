@@ -5,6 +5,7 @@ import unittest
 
 import _paths  # noqa: F401
 from mcbuild import Build
+from mcbuild.connect import finalize
 from mcbuild.formats import save, load, save_all
 from mcbuild.formats.structure import save_structure
 from mcbuild.nbt import write_nbt, read_nbt, Int, Short, IntArray, ByteArray
@@ -41,8 +42,8 @@ class FormatTests(unittest.TestCase):
         for ext in EXTS:
             with self.subTest(ext=ext):
                 got = self.roundtrip(h, ext)
-                # finalize may add states; compare block ids at every position
-                want = {p: s.partition("[")[0] for p, s in relative(h).items()}
+                # saving fixes states, and the path under a step: compare block ids at every position
+                want = {p: s.partition("[")[0] for p, s in relative(finalize(h)).items()}
                 have = {p: s.partition("[")[0] for p, s in relative(got).items()}
                 self.assertEqual(have, want)
 

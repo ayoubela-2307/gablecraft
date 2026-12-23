@@ -106,5 +106,18 @@ class ConnectTests(unittest.TestCase):
             finalize(Build())
 
 
+class PathTests(unittest.TestCase):
+    def test_a_path_under_something_solid_is_dirt(self):
+        """The game turns it to dirt; under a fence gate, a carpet or a flower it stays."""
+        for s, stays in (("campfire[facing=north,lit=true]", False), ("oak_slab[type=bottom]", False), ("oak_fence", False), ("chest[facing=north]", False),
+                         ("oak_stairs[facing=north,half=bottom]", False), ("cobblestone_wall", False), ("oak_fence_gate[facing=north]", True),
+                         ("white_carpet", True), ("poppy", True)):
+            b = Build("p")
+            b.set(0, 0, 0, "dirt_path")
+            b.set(0, 1, 0, s)
+            with self.subTest(s=s):
+                self.assertEqual(finalize(b).get(0, 0, 0), "minecraft:dirt_path" if stays else "minecraft:dirt")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,7 @@ class Build:
         self.name = name
         self.author = author
         self.blocks: Dict[Pos, str] = {}
+        self.machines: List[Dict[Pos, str]] = []      # see machines.py
 
     # --- editing ---------------------------------------------------------
     def set(self, x: int, y: int, z: int, state) -> None:
@@ -53,10 +54,12 @@ class Build:
         """Copy every block of `other` (air included) shifted by (dx, dy, dz)."""
         for (x, y, z), s in other.blocks.items():
             self.blocks[(x + dx, y + dy, z + dz)] = s
+        self.machines += [{(x + dx, y + dy, z + dz): s for (x, y, z), s in m.items()} for m in getattr(other, "machines", ())]
 
     def copy(self) -> "Build":
         b = Build(self.name, self.author)
         b.blocks = dict(self.blocks)
+        b.machines = [dict(m) for m in getattr(self, "machines", ())]
         return b
 
     # --- transforms --------------------------------------------------------

@@ -116,6 +116,12 @@ blocks for you, and you adjust its selection with arrows before saying what to d
 the build, so you never leave the page; hide it when you want room. Undo, redo and
 saving are there too, and your original file is never overwritten. Everything stays on your computer.
 
+### Hide a door
+
+Ask for a secret base and its door disappears in the rock: a press on a button and four blocks of the cliff slide apart, another press and
+they close. Claude can also set a circuit you give it in a wall, dressed in the blocks of that wall, and checks that no lamp, plant or paint
+stops it. Needs Minecraft 1.21 or later.
+
 ### Reshape your land
 
 Copy a piece of your world, open it, select a place and say what you want: a mountain, an island, a canyon, a cave, a waterfall, a

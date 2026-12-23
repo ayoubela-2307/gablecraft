@@ -237,6 +237,15 @@ def needs_flat_ground(state: str) -> bool:
     return n.endswith(("candle", "_pressure_plate", "rail")) or n in ("leaf_litter", "redstone_wire", "repeater", "comparator")
 
 
+_SOLID = ("_slab", "_stairs", "_fence", "_wall", "campfire", "chest", "_trapdoor", "_bed", "cauldron", "anvil", "composter", "hopper", "lectern",
+          "stonecutter", "grindstone", "enchanting_table", "brewing_stand", "bell", "conduit", "glass_pane", "iron_bars", "cactus")
+
+
+def buries(state: str) -> bool:
+    """A path or a field turns to dirt under this block."""
+    return state != AIR and (is_full(state) or needs_flat_ground(state) or block_id(state).endswith(_SOLID))
+
+
 def finalize(build: Build) -> Build:
     """Return a copy of `build` with connection and multi-block states fixed."""
     build.bounds()                                   # raises on an empty build
@@ -249,9 +258,11 @@ def finalize(build: Build) -> Build:
     for pos, state in src.items():                   # a path or a field under a full block, or a lamp, is dirt
         if state.startswith(("minecraft:dirt_path", "minecraft:farmland")):
             above = out.get((pos[0], pos[1] + 1, pos[2]), AIR)
-            if above != AIR and (is_full(above) or needs_flat_ground(above)):
+            if buries(above):
                 out[pos] = "minecraft:dirt"
     _add_missing_halves(out, src)
+    for machine in getattr(build, "machines", ()):   # a circuit stays as it was tested
+        out.update({p: s for p, s in machine.items() if src.get(p) == s})
     result = build.copy()
     result.blocks = out
     return result
