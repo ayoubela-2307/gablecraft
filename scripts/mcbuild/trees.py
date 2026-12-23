@@ -59,6 +59,11 @@ KINDS: Dict[str, dict] = {
                  thick=(0.2, 0.2, 0.2, 0.5), boughs=(7, 8, 9, 11), reach=0.4, lean=0.26, roots=(0, 0, 1, 2)),
     "dead": dict(_BROAD, wood="spruce", leaves=(), fence="spruce_fence", heights=((5, 7), (9, 13), (15, 20), (22, 28)),
                  boughs=(3, 5, 8, 11), reach=0.3, lean=0.18, bare=0.35, roots=(1, 3, 5, 6)),
+    # the Nether: a stem under a hanging cap, and smaller caps on the side of the big ones
+    "crimson": dict(form="fungus", wood="crimson", grain="hyphae", cap="nether_wart_block", leaves=(), heights=((5, 7), (9, 13), (16, 21), (24, 30)),
+                    thick=(0.2, 0.5, 1.0, 1.6), boughs=(0, 0, 2, 4), reach=0.3, hat=(2.5, 3.8, 5.4, 7.2), lean=0.07, roots=(0, 3, 5, 6), hanging=True),
+    "warped": dict(form="fungus", wood="warped", grain="hyphae", cap="warped_wart_block", leaves=(), heights=((5, 8), (10, 14), (18, 23), (26, 33)),
+                   thick=(0.2, 0.5, 1.0, 1.6), boughs=(0, 1, 2, 4), reach=0.28, hat=(2.3, 3.4, 4.8, 6.4), lean=0.1, roots=(0, 3, 5, 6)),
 }
 
 
@@ -382,6 +387,37 @@ class _Growth:
                     self.leaf.setdefault((cell[0], cell[1] - 1, cell[2]) if i % 2 else (cell[0] + (abs(math.sin(a)) > 0.7), cell[1], cell[2] + (abs(math.sin(a)) <= 0.7)), u)
         self.leaf.setdefault((math.floor(x + 0.5), math.floor(y + 1.5), math.floor(z + 0.5)), 0)
 
+    def fungus(self) -> None:
+        """Huge fungus: a bare stem and a domed cap whose rim hangs, uneven, with smaller ones lower down."""
+        p, r, s = self.p, self.rng, self.s
+        self.stem(self.h - 1, 0.35)
+        size = p["hat"][s] * min(1.3, self.k)
+        self.hat(self.trunk[-1], size)
+        n = p["boughs"][s]
+        for i in range(n):
+            t, a = 0.42 + 0.3 * (i + r.between(0.1, 0.9)) / n, self.heading + i * GOLDEN + r.between(-0.4, 0.4)
+            end = self.limb(self.at(t), a, max(2.0, p["reach"] * self.h * r.between(0.6, 0.9)), r.between(0.35, 0.6), self.thick * 0.4)[-1]
+            self.hat(end, size * r.between(0.38, 0.55))
+
+    def hat(self, at, size: float) -> None:
+        r, (cx, cy, cz) = self.rng, at
+        lobes, turn, deep = r.whole(3, 5), r() * 6.28, 0.42 * size
+        def top(x, z):
+            d = math.hypot(x - cx, z - cz) / (size * (1 + 0.13 * math.sin(lobes * math.atan2(z - cz, x - cx) + turn)))
+            return (d, math.floor(cy + 1 + deep * (1 - d ** 2.4) + 0.5)) if d <= 1 else None
+        lim = math.ceil(size * 1.2)
+        cols = {(x, z): t for x in range(math.floor(cx) - lim, math.ceil(cx) + lim + 1) for z in range(math.floor(cz) - lim, math.ceil(cz) + lim + 1)
+                for t in (top(x, z),) if t}
+        for (x, z), (d, y) in cols.items():
+            beside = [cols.get(c) for c in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1))]
+            low = min([y] + [n[1] for n in beside if n])
+            if math.hypot(x - cx, z - cz) < max(0.8, self.thick + 0.5):
+                low = min(low, math.floor(cy + 0.5))     # down to the stem
+            if None in beside:                           # the rim hangs down
+                low -= round(size * 0.28 * (0.5 + hash01(x, 3, z, self.seed)))
+            for yy in range(low, y + 1):
+                self.leaf.setdefault((x, yy, z), d)
+
     # --- into the build ------------------------------------------------------------------------
     def grow(self) -> None:
         getattr(self, self.p["form"])()
@@ -411,7 +447,7 @@ def _whole_plants(b: Build, cells) -> None:
                 b.blocks[(x, y + up, z)] = "minecraft:air"
 
 
-_EARTH = ("dirt", "grass_block", "podzol", "mud", "moss_block", "sand", "gravel", "mycelium", "clay", "snow_block", "farmland")
+_EARTH = ("dirt", "grass_block", "podzol", "mud", "moss_block", "sand", "gravel", "mycelium", "clay", "snow_block", "farmland", "crimson_nylium", "warped_nylium", "netherrack")
 
 
 def tree(b: Build, x: int, y: int, z: int, kind: str = "oak", height: Optional[int] = None, seed: int = 0, size: str = "medium",
@@ -433,7 +469,9 @@ def tree(b: Build, x: int, y: int, z: int, kind: str = "oak", height: Optional[i
     if p.get("one_colour") and not leaves:
         names = [names[int(hash01(seed, 5, 7) * len(names))]]
     blocks = [_leaves(n[:-7] if n.endswith("_leaves") else n) for n in names]
-    wood = f"minecraft:{p['wood']}_wood"
+    if p.get("cap") and not leaves:
+        blocks = [f"minecraft:{p['cap']}"]
+    wood = f"minecraft:{p['wood']}_{p.get('grain', 'wood')}"
     count = 0
 
     # wood grows from the foot outwards: a wall stops a bough instead of letting it through
@@ -471,6 +509,8 @@ def tree(b: Build, x: int, y: int, z: int, kind: str = "oak", height: Optional[i
         i = int(value_noise3(*pos, 2.2, seed + 21) * 1.7 * len(blocks)) % len(blocks) if len(blocks) > 1 else 0
         b.blocks[pos] = blocks[i]
         count += 1
+    if p["form"] == "fungus":
+        count += _under_cap(b, p, reached, g.s, y, seed, details)
     for (dx, dy, dz), state in g.extra.items():
         pos = (x + dx, y + dy, z + dz)
         if _soft(b.blocks.get(pos)) and pos not in reached and pos not in placed and \
@@ -498,6 +538,26 @@ def _twigs(b: Build, g: _Growth, at, fence: str, wood) -> int:
                 break
             b.set(pos[0], pos[1] + k, pos[2], fence)
             count += 1
+    return count
+
+
+def _under_cap(b: Build, p: dict, cap, s: int, y: int, seed: int, details: bool) -> int:
+    """Shroomlights in the underside of the cap, and the vines that weep from the crimson ones."""
+    under = sorted((q for q in cap if (q[0], q[1] - 1, q[2]) not in cap and b.get(q[0], q[1] - 1, q[2]) == "minecraft:air"),
+                   key=lambda q: hash01(*q, seed + 41))
+    for q in under[:max(1 if s else 0, len(under) // 14)]:
+        b.blocks[q] = "minecraft:shroomlight"
+    count = 0
+    if details and p.get("hanging"):
+        for x, yy, z in under[len(under) // 14 + 1:]:
+            if hash01(x, yy, z, seed + 42) < 0.2:
+                long = 1 + int(hash01(x, yy, z, seed + 43) * (2 + 1.5 * s))
+                cells = []
+                while len(cells) < long and yy - 1 - len(cells) > y + 1 and b.get(x, yy - 1 - len(cells), z) == "minecraft:air":
+                    cells.append((x, yy - 1 - len(cells), z))
+                for q in cells:
+                    b.blocks[q] = "minecraft:weeping_vines_plant" if q != cells[-1] else "minecraft:weeping_vines[age=25]"
+                count += len(cells)
     return count
 
 

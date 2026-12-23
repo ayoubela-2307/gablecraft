@@ -127,6 +127,12 @@ the ground.
 <sub>“A manor below a waterfall, at the foot of a snowy mountain.” The mountain, the fall, the river and the lake come from these tools
 (<a href="examples/gallery/waterfall_manor.py">script</a>, drawn with the bundled free textures).</sub></p>
 
+In the Nether, the same tools make lakes and falls of lava, basalt pillars and forests of huge fungi.
+
+<p align="center"><img src="docs/gallery/nether_fortress_sw.png" alt="A black fortress with red roofs above a lake of lava in the Nether"><br>
+<sub>“A fortress in the Nether, above a sea of lava.” (<a href="examples/gallery/nether_fortress.py">script</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
@@ -158,7 +164,7 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, eight styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen) and nine tested recipes (house,
+checklist, nine styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether) and nine tested recipes (house,
 house with wings, tower, castle, bridge, giant tree, river, harbour, town street).
 
 ## Contributing

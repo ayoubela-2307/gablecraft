@@ -53,6 +53,11 @@ in view at once, dense behind the building, open in front.
 - **Edges:** bushes and small trees at the border of a wood, large ones inside.
 - Odd groups of 3 or 5, never a row (except avenues, where the row is the point).
 
+**In the Nether** the same tools use what grows there, as soon as the ground is nylium, netherrack or blackstone:
+`nature.woods(b, ground, ("crimson", "warped"))` plants huge fungi (`trees.tree` knows both kinds), each on its own nylium;
+`undergrowth` gives roots, small fungi and vines; `trail`, `boulders`, `river` and `cascade` turn to soul soil, blackstone and
+lava. `nature.basalt` adds pillars. See the [nether](styles/nether.md) style.
+
 ## Ground
 
 To change land that already exists (a piece of the user's world), see [terraforming.md](terraforming.md).

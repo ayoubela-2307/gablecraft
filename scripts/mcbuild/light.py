@@ -92,8 +92,33 @@ def levels(build: Build) -> Dict[Pos, int]:
 
 def _tree(state: str) -> bool:
     n = name(state)
-    return n.endswith(("_leaves", "_wood")) and not n.startswith("stripped_") or n.endswith("_log") and "axis=y" in state and not n.startswith("stripped_") \
+    return n.endswith(("_leaves", "_wood", "_hyphae")) and not n.startswith("stripped_") or n.endswith(("_log", "_stem")) and "axis=y" in state and not n.startswith("stripped_") \
         or n in ("mangrove_roots", "muddy_mangrove_roots", "azalea", "flowering_azalea")
+
+
+def _caps(blocks) -> set:
+    """The cells of the caps of huge fungi. A roof of the same block is no cap: it touches walls."""
+    left = {p for p, s in blocks.items() if name(s) in ("nether_wart_block", "warped_wart_block", "shroomlight")}
+    out = set()
+    while left:
+        todo, stem, wall = [left.pop()], False, False
+        part = set(todo)
+        while todo:
+            p = todo.pop()
+            for d in SIDES.values():
+                q = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+                if q in left:
+                    left.discard(q)
+                    part.add(q)
+                    todo.append(q)
+                elif q not in part and q in blocks and not passable(blocks[q]):
+                    if _tree(blocks[q]):
+                        stem = True
+                    elif not name(blocks[q]).endswith(("netherrack", "_nylium", "lantern")):
+                        wall = True
+        if stem and not wall:
+            out |= part
+    return out
 
 
 def _indoor_floor(blocks) -> List[Pos]:
@@ -104,6 +129,7 @@ def _indoor_floor(blocks) -> List[Pos]:
     for x, y, z in blocks:
         if y > top.get((x, z), -10 ** 6):
             top[(x, z)] = y
+    caps = _caps(blocks)
     for (x, y, z), s in blocks.items():
         if "up" not in full_faces(s) or name(s).endswith(("_trapdoor", "glass", "grass_block")):
             continue
@@ -115,7 +141,7 @@ def _indoor_floor(blocks) -> List[Pos]:
         while yy <= min(top[(x, z)], y + 40) and passable(blocks.get((x, yy, z), AIR)):
             yy += 1
         roof = blocks.get((x, yy, z), AIR)
-        if yy > top[(x, z)] or passable(roof) or _tree(roof):
+        if yy > top[(x, z)] or passable(roof) or _tree(roof) or (x, yy, z) in caps:
             continue
         walls, open_air = 0, False
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -123,8 +149,9 @@ def _indoor_floor(blocks) -> List[Pos]:
                 if k <= 3 and top.get((x + dx * k, z + dz * k), -10 ** 6) < y + 3:
                     open_air = True                  # a recess in an outer wall, a porch
                     break
-                c = blocks.get((x + dx * k, y + 2, z + dz * k))
-                if c is not None and (not passable(c) or "_door" in c) and not _tree(c):
+                at = (x + dx * k, y + 2, z + dz * k)
+                c = blocks.get(at)
+                if c is not None and (not passable(c) or "_door" in c) and not _tree(c) and at not in caps:
                     walls += 1
                     break
         if walls >= 3 and not open_air:

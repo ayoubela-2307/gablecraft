@@ -5,7 +5,7 @@ from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 from . import land, nature, physics
 from .blockstate import AIR
 from .build import Build
-from .material import resolve
+from .material import Material, resolve
 from .noise import hash01, value_noise3
 
 Cell = Tuple[int, int]
@@ -114,7 +114,7 @@ def _beds(look, rock, seed: int):
     if rock is not None or name not in ("stone", "deepslate"):
         return plain
     broken = "cobblestone" if name == "stone" else "cobbled_deepslate"
-    mossy = "mossy_cobblestone" if name == "stone" and land._family(look.top) == "soil" else broken
+    mossy = "mossy_cobblestone" if name == "stone" and land._green(look) else broken
 
     def fn(x, y, z):
         if value_noise3(x, 1.6 * y, z, 3.2, seed + 163) > .77:
@@ -134,7 +134,7 @@ class _Fall:
         self.half = len(place.columns) / 2
         self.look = land._look(b, ground, free)
         self.face = _beds(self.look, rock, seed)
-        self.soil = land._family(self.look.top) == "soil"
+        self.soil = land._green(self.look)
         self.stream = _line(STREAM, a, place.middle)
         self.way = _line(place.way, a, place.middle) if place.way else []
         near = sorted(ground[c] for c in free if self.pool(c) < .25)
@@ -265,11 +265,11 @@ class _Fall:
         place, blocks, ground, level, lip = self.place, self.b.blocks, self.ground, self.level, self.lip
         reach = 1.5 * self.a
         self.wet = {c for c in self.inner if self.pool(c) < 0 and ground[c] <= level and abs(place.local(c)[0]) < reach and -2 < place.local(c)[1] < 2 * reach}
-        bed = resolve(self.look.top) if not self.soil else None
+        bed = Material(land.LAVA_BED, scale=3, seed=self.seed) if ground.fluid == "minecraft:lava" else resolve(self.look.top) if not self.soil else None
         for x, z in self.wet:
             y = ground[(x, z)] = min(ground[(x, z)], level - 1)
             for yy in range(y + 1, level + 1):
-                blocks[(x, yy, z)] = "minecraft:water"
+                blocks[(x, yy, z)] = ground.fluid
             v = self.noise((x, z), 20, 4), self.noise((x, z), 21, 3), self.noise((x, z), 22, 3)
             blocks[(x, y, z)] = bed(x, y, z) if bed else "minecraft:" + ("sand" if v[0] > .05 else "gravel" if v[1] > 0 else "clay" if v[2] > .12 else "dirt")
         cols = place.columns
@@ -285,11 +285,11 @@ class _Fall:
                     self.column(c, level - 2, "minecraft:gravel" if self.soil else None)
                     self.wet.add(c)
                 for y in range(ground[c] + 1, level + 1):
-                    blocks[(x, y, z)] = "minecraft:water"
+                    blocks[(x, y, z)] = ground.fluid
             x, z = place.cell(p, front[p])
-            blocks[(x, lip, z)] = "minecraft:water[level=1]"
+            blocks[(x, lip, z)] = ground.fluid + "[level=1]"
             for y in range(level + 1, lip):
-                blocks[(x, y, z)] = "minecraft:water[level=8]"
+                blocks[(x, y, z)] = ground.fluid + "[level=8]"
             self.falling[(x, z)] = True
         self._shoulders()
         self._stream(front)
@@ -351,7 +351,7 @@ class _Fall:
                         self.high.discard((x, z))
                         self.column((x, z), max(ground[(x, z)] if (x, z) not in self.high else lip, lip + 1 + (d < .45 * r)))
         for c in self.high:
-            blocks[(c[0], lip, c[1])] = "minecraft:water"
+            blocks[(c[0], lip, c[1])] = ground.fluid
 
     # --- what grows -------------------------------------------------------------------------
     def dress(self, path: bool) -> None:
@@ -361,7 +361,7 @@ class _Fall:
         if path and self.way:
             mine = {c: ground[c] for c in self.free if c not in water}
             rock = self.look.rock
-            mix = ("dirt_path", "dirt_path", "coarse_dirt", "rooted_dirt") if self.soil else (rock, rock, self.look.top if "sandstone" in rock else "gravel")
+            mix = nature.PATH if self.soil else nature.NETHER_PATH if ground.fluid == "minecraft:lava" else (rock, rock, self.look.top if "sandstone" in rock else "gravel")
             nature.trail(self.b, [place.cell(*w) for w in self.way[::4] + self.way[-1:]], mine, width=3, mix=mix, seed=seed + 1)
             laid = {c for c in mine if _near(*place.local(c), self.way)[0] < 3.5}
         stones = [(place.columns[0] - 2, 3, min(1.5, .19 * self.a)), (place.columns[-1] + 2, 4, min(1.2, .16 * self.a))]

@@ -22,13 +22,16 @@ FLOWERS = {"dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tu
            "tall_grass", "fern", "large_fern", "pink_petals", "wildflowers", "bush", "firefly_bush", "sweet_berry_bush", "closed_eyeblossom",
            "open_eyeblossom"}
 TALL = {"sunflower", "lilac", "rose_bush", "peony", "pitcher_plant", "tall_grass", "large_fern"}
+NYLIUM = {"crimson_nylium", "warped_nylium"}
+FUNGI = {"crimson_roots", "warped_roots", "nether_sprouts", "crimson_fungus", "warped_fungus"}         # they grow on nylium and on soil
 DRY = {"sand", "red_sand", "suspicious_sand", "terracotta"}            # dead bushes grow there too
 FALLS = {"sand", "red_sand", "gravel", "suspicious_sand", "suspicious_gravel", "anvil", "chipped_anvil", "damaged_anvil", "dragon_egg"}
 # Thin blocks a body walks through (doors and gates open).
 THIN = ("_carpet", "_button", "_sign", "torch", "_door", "_pressure_plate", "_banner", "ladder", "vine", "rail", "_fence_gate", "_petals",
         "flower", "fern", "short_grass", "tall_grass", "_tulip", "daisy", "poppy", "snow", "leaf_litter", "lever", "bluet", "allium",
         "lantern", "chain", "_sapling", "wheat", "bush", "scaffolding", "lily_of_the_valley", "dandelion", "orchid", "lilac", "peony",
-        "carrots", "potatoes", "beetroots", "wildflowers", "tripwire", "redstone_wire", "eyeblossom", "dry_grass")
+        "carrots", "potatoes", "beetroots", "wildflowers", "tripwire", "redstone_wire", "eyeblossom", "dry_grass", "crimson_roots", "warped_roots",
+        "sprouts", "_fungus", "nether_wart", "weeping_vines", "twisting_vines", "vines_plant")
 
 
 class Trouble(NamedTuple):
@@ -93,14 +96,19 @@ def _fussy(state: str) -> bool:
     """Does this block need something around it? Most do not."""
     n = name(state)
     return n in TALL or n in FLOWERS or n in CROPS or n in FALLS or n in ("ladder", "lever", "redstone_wire", "repeater", "comparator", "cake", "dead_bush",
-                                                                           "leaf_litter", "sugar_cane", "lily_pad", "vine", "azalea", "flowering_azalea") \
-        or n.endswith(("lantern", "torch", "_button", "tripwire_hook", "candle", "_wall_sign", "_wall_banner", "_carpet", "_pressure_plate", "rail", "_door",
+                                                                           "leaf_litter", "sugar_cane", "lily_pad", "vine", "azalea", "flowering_azalea", "nether_wart",
+                                                                           "nether_portal") \
+        or n in FUNGI or n.startswith(("weeping_vines", "twisting_vines")) or n.endswith(("lantern", "torch", "_button", "tripwire_hook", "candle", "_wall_sign", "_wall_banner", "_carpet", "_pressure_plate", "rail", "_door",
                        "_sapling", "_concrete_powder"))
 
 
 def _rest(blocks, p, side):
     dx, dy, dz = SIDES[side]
     return blocks.get((p[0] + dx, p[1] + dy, p[2] + dz), AIR)
+
+
+def _portal_sides(props):
+    return ("up", "down") + (("north", "south") if props.get("axis") == "z" else ("east", "west"))
 
 
 def _unheld(blocks, p, s, n) -> str:
@@ -149,6 +157,20 @@ def _unheld(blocks, p, s, n) -> str:
     elif n in ("azalea", "flowering_azalea"):
         if under not in SOIL | {"clay"}:
             return f"does not grow on {under}"
+    elif n in FUNGI:
+        if under not in SOIL | NYLIUM | {"soul_soil"}:
+            return f"does not grow on {under}"
+    elif n == "nether_wart":
+        if under != "soul_sand":
+            return f"does not grow on {under}"
+    elif n.startswith(("weeping_vines", "twisting_vines")):
+        side = "up" if n.startswith("weeping") else "down"
+        rest = _rest(blocks, p, side)
+        if not name(rest).startswith(n[:8]) and OPPOSITE[side] not in full_faces(rest):
+            return "hangs from nothing" if side == "up" else "stands on nothing solid"
+    elif n == "nether_portal":
+        if any(name(_rest(blocks, p, side)) not in ("nether_portal", "obsidian") for side in _portal_sides(props)):
+            return "goes out: its frame must be whole and of obsidian (not crying obsidian)"
     elif n == "dead_bush":
         if under not in SOIL | DRY and not under.endswith("terracotta"):
             return f"does not grow on {under}"
@@ -194,7 +216,7 @@ def _decays(blocks, p) -> bool:
 
 def _washed(state: str) -> bool:
     n = name(state)
-    return state == AIR or n in FLOWERS or n in CROPS or n.endswith(("torch", "_carpet", "_button", "rail", "snow", "leaf_litter", "_sapling"))
+    return state == AIR or n in FLOWERS or n in CROPS or n in FUNGI or n == "nether_wart" or n.endswith(("torch", "_carpet", "_button", "rail", "snow", "leaf_litter", "_sapling"))
 
 
 def _lowest(blocks) -> Dict[tuple, int]:
@@ -216,7 +238,7 @@ def _find(build) -> Dict[tuple, list]:
     for p, s in blocks.items():
         n = name(s)
         if n in ("water", "lava") or "waterlogged=true" in s:
-            if n == "water" and "level=" in s and "level=0" not in s and name(_rest(blocks, p, "down")) == "water":
+            if n in ("water", "lava") and "level=" in s and "level=0" not in s and name(_rest(blocks, p, "down")) == n:
                 continue                             # a waterfall: it only goes down
             for side in ("down", "north", "south", "east", "west"):
                 d = SIDES[side]
@@ -300,6 +322,13 @@ def _repair(blocks, found) -> Tuple[List[tuple], List[tuple]]:
             s = blocks.get(p)
             if s is None or name(s) != n:
                 continue
+            if n == "nether_portal":
+                frame = [tuple(a + d for a, d in zip(p, SIDES[side])) for side in _portal_sides(parse_state(s)[1])]
+                weeping = [q for q in frame if name(blocks.get(q, AIR)) == "crying_obsidian"]
+                if weeping:
+                    blocks.update(dict.fromkeys(weeping, "minecraft:obsidian"))
+                    done += weeping
+                    continue
             done.append(p)
             if n.endswith("leaves"):
                 blocks[p] = s.replace("persistent=false", "persistent=true") if "persistent" in s else \

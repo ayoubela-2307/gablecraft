@@ -47,7 +47,9 @@ class ModelTests(unittest.TestCase):
 
     def test_crops(self):
         for state, tex in (("wheat[age=7]", "block/wheat_stage7"), ("carrots[age=7]", "block/carrots_stage3"),
-                           ("potatoes[age=4]", "block/potatoes_stage2"), ("beetroots[age=3]", "block/beetroots_stage3")):
+                           ("potatoes[age=4]", "block/potatoes_stage2"), ("beetroots[age=3]", "block/beetroots_stage3"),
+                           ("nether_wart[age=0]", "block/nether_wart_stage0"), ("nether_wart[age=2]", "block/nether_wart_stage1"),
+                           ("nether_wart[age=3]", "block/nether_wart_stage2"), ("fire", "block/fire_0"), ("soul_fire", "block/soul_fire_0")):
             m = model_for("minecraft:" + state, CHAIN)
             self.assertEqual(m[0].faces["north"], tex, state)
 

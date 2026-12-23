@@ -24,6 +24,7 @@ answered questions, and the builds were not retouched. Scripts: `examples/galler
 | 16 | vague | A desert house with terraces. | `desert_house.py` |
 | 17 | vague | A traditional Japanese house with a garden. | `japanese_house.py` |
 | 18 | vague | A manor below a waterfall, at the foot of a snowy mountain. | `waterfall_manor.py` |
+| 19 | vague | A fortress in the Nether, above a sea of lava. | `nether_fortress.py` |
 
 Run one with `python examples/gallery/<script>` (outputs go to `out/gallery/`).
 Set `GABLECRAFT_PACK` to a resource pack or a client jar to render them with other textures than the bundled ones.
