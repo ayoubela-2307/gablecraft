@@ -155,7 +155,7 @@ def _shape(n: str) -> Optional[str]:
             return "_log" if tail == "_wood" else tail
     if n in ("glass", "tinted_glass") or n.endswith("_glass"):
         return "glass"
-    if n == "glass_pane" or n == "iron_bars":
+    if n == "glass_pane" or n.endswith(("iron_bars", "copper_bars")):
         return "_glass_pane"
     if n == "lantern":
         return "_lantern"

@@ -438,7 +438,8 @@ def _model(name: str, props: Dict[str, str], chain: TextureChain) -> Optional[Li
             return None
         y0, y1 = {"top": (8, 16), "double": (0, 16)}.get(props.get("type", "bottom"), (0, 8))
         return [_box((0, y0, 0), (16, y1, 16), tex, chain)]
-    if short.endswith("_pane") or short == "iron_bars":
+    if short.endswith(("_pane", "iron_bars", "copper_bars")):
+        short = short.replace("waxed_", "")
         tex = _first(chain, [short[: -len("_pane")]] if short.endswith("_pane") else []) \
             or _first(chain, [short, short + "_top"])
         if not tex:

@@ -112,6 +112,7 @@ paint.weather(b, "white_wool", pale)
 `roofs.gable(b, x0, z0, x1, z1, y, material, ridge='x', overhang=1, gable_fill=None)` — two slopes, ridge along `"x"` or `"z"`; `material` is a family name (`"spruce"`, `"deepslate_tile"`); odd spans end in a slab ridge; `gable_fill` fills the end triangles.
 `roofs.pitched(b, x0, z0, x1, z1, y, material, ridge='x', pitch='classic', overhang=1, trim=None, gable_fill=None, gable_frame=None)` — the gable to prefer. `pitch`: `"low"` (slabs, 1 in 2: alpine), `"classic"` (45°), `"steep"` (2 in 1: nordic), `"swept"` (flat eaves curving up to a steep ridge: storybook), `"gambrel"` (steep then flat: barns). `material`: a family, or a list from the eaves to the ridge. `trim`: a second family for the verges, their underside and the ridge. `gable_frame`: a wood family that timbers the filled gables.
 `roofs.irimoya(b, x0, z0, x1, z1, y, material, ridge='x', overhang=2, skirt=4, trim=None, gable_fill=None)` — Japanese hip-and-gable roof: a wide hipped skirt with lifted corners under a smaller gable.
+`roofs.barrel(b, x0, z0, x1, z1, y, material, ridge='x', rise=None, overhang=1, rib=None, rib_every=6, glass=None, gable_fill=None, cut=None)` — a round vault for stations, markets, workshops, greenhouses; `rib`: a family for bands across it; `glass`: a skylight along the crown; `cut(x, y, z)`: cells left out where another roof crosses.
 `roofs.dormer(b, x, y, z, facing, material, wall, glass='glass_pane', trim=None)` — a 3-wide gabled window on a slope falling towards `facing`; `(x, y, z)` = the middle of its front wall, raised to the slope if needed. Call it after the roof. On a house up to 9 deep there is only room right above the wall: give the `z` of the wall itself.
 `roofs.hip(b, x0, z0, x1, z1, y, material, overhang=1)` — four slopes.
 `roofs.mansard(b, x0, z0, x1, z1, y, material, steep_height=3, top='hip')` — steep lower part, then `"hip"` or `"flat"`.
@@ -221,6 +222,16 @@ How to use it all: [nature.md](nature.md).
 `land.waterfall(b, ground, area, height=None, facing=None, width=None, path=False, seed=0, rock=None)` — a stream that drops from a curved cliff straight into a pool, with a gentle side to walk up. `height`: from the pool to the lip; `width`: columns of falling water; `path=True`: a trail up.
 `land.smooth(b, ground, area, amount=1.0, steepest=None, seed=0, rock=None)` — gentler land; `steepest=1`: no step higher than a block.
 
+## Steam and copper (`from mcbuild import steam`)
+
+For the [steampunk](styles/steampunk.md) style, but also clock towers, mills and stations. The copper is waxed, so it keeps its colour.
+
+`steam.gear(b, x, y, z, axis='z', radius=4, spec='waxed_cut_copper', tooth=None, teeth=None, spokes=4, hub='gold_block', rim=1.2, turn=0.0)` — a cog wheel one block thick; `axis="y"` lays it in a floor; `spokes=0, hub=None` makes a ring round a window. Two wheels mesh when their centres are `radius + radius + 1` apart and one has `turn=.5`.
+`steam.clock(b, x, y, z, facing='south', radius=4, hour=10, minute=10, dial='smooth_quartz', ring='waxed_cut_copper', hand='polished_blackstone', mark=None, hub='waxed_copper_block')` — `(x, y, z)`: the middle of the dial, in the wall.
+`steam.pipe(b, points, spec='waxed_copper_block', joint='waxed_exposed_copper', thin=False)` — legs along x, y or z through `points`; `thin=True`: a tube of rods.
+`steam.smokestack(b, x, z, y0, y1, radius=3, top=None, spec='bricks', band='waxed_cut_copper', cap='polished_blackstone_bricks', smoke=True)` — a round factory chimney that narrows, with bands, a crown and smoke.
+`steam.airship(b, x, y, z, facing='south', length=60, radius=None, canvas='smooth_sandstone', stripe='red_wool', metal='waxed_cut_copper', wood='spruce', frame='dark_oak', emblem='gold_block')` — balloon, fins, ship, cabin, hold and propellers; `(x, y, z)`: the middle of the floor of its deck. Returns `.port`, `.starboard` (its gates), `.helm`, `.balloon`.
+
 ## Machines (`from mcbuild import machines`)
 
 Redstone that must still work once the build is finished. Call `keep(b)` last. How to use them: [machines.md](machines.md).
@@ -285,7 +296,7 @@ How and when: [survival.md](survival.md).
 `light.levels(build)` — `{cell: block light}`.
 `light.level(state)` — the light a block gives, 0 to 15.
 `light.rooms(cells)` — cells grouped by place, the largest first.
-`physics.mend(build)` — repair or remove what the game would drop; returns the number of blocks changed.
+`physics.mend(build)` — repair or remove what the game would drop, and turn grass shut in under a block into dirt; returns the number of blocks changed.
 `physics.troubles(build)` — what the game would change: `(kind, message, where)`.
 `stock.Stock(spec)` — the blocks somebody has: a file, a text, a list or a dict.
 `stock.materials(build, ground=False)` — `{item: number}`.

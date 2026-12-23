@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0 (2026-12-23)
+
+- **Steampunk style**, with its palette, shapes and pitfalls, and a new example, `airship_works.py`: a brick and copper workshop by a canal, with a steam
+  engine, a clock tower, a railway, and an airship moored to it that can be visited.
+- **Steam and copper** (`steam`): `gear` (cog wheels that mesh, on a wall, in a floor or round a window), `clock`, `pipe`, `smokestack` and `airship`.
+- `roofs.barrel`: a round vault with ribs and a skylight, for stations, markets, workshops and greenhouses.
+- Copper bars join their neighbours and are drawn as bars, as iron bars are.
+- Panes, bars, fences and walls join the tall side of a stair and every other closed face, as in the game; walls also join panes and bars.
+- `physics.mend` turns grass, mycelium and nylium shut in under a block or under water into dirt or netherrack, as the game does: fewer blocks that
+  only a silk touch tool gives in the list of a survival build.
+- A post standing on one end of a wall no longer makes the arms of that wall tall.
+
 ## 0.16.1 (2026-12-23)
 
 - In the 3D editor and the renders with the game's own textures, redstone dust is red again (it was green), dead leaves are brown, melon and

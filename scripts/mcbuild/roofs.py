@@ -3,6 +3,7 @@ first layer above the wall tops. Roofs never place anything below y and overwrit
 what is in their way. Each function returns how many cells it set.
 """
 import math
+from typing import Optional
 
 from .blockstate import AIR
 from .build import Build
@@ -405,6 +406,65 @@ def irimoya(b: Build, x0, z0, x1, z1, y, material, ridge: str = "x", overhang: i
         a0, a1, c0, c1 = Z0 + skirt, Z1 - skirt, X0 + skirt, X1 - skirt
     count += _slopes(b, ridge, a0 - 1, a1 + 1, c0, c1, up, bands, "classic", edge, {a0 - 1, a1 + 1})
     return count + _gable_ends(b, ridge, (a0, a1), c0, c1, up, resolve(gable_fill or fam.block))
+
+
+def barrel(b: Build, x0, z0, x1, z1, y, material, ridge: str = "x", rise: Optional[int] = None, overhang: int = 1, rib=None, rib_every: int = 6,
+           glass=None, gable_fill=None, cut=None) -> int:
+    """A round vault, for stations, markets, workshops and greenhouses: the curve goes by half blocks (stairs and slabs), `rise` layers high (default:
+    a flattened half circle). material: a family with stairs and slabs, or a Material of such blocks ("waxed_oxidized_cut_copper"...). rib: another
+    family for bands about every `rib_every` blocks, on both walls and the verges. glass: a skylight, 4 wide, along the crown between the ribs.
+    cut(x, y, z): cells left out, where another roof crosses this one."""
+    if ridge not in ("x", "z"):
+        raise ValueError("ridge must be 'x' or 'z'")
+    if overhang < 0 or rib is not None and rib_every < 3:
+        raise ValueError("overhang must be 0 or more and rib_every 3 or more")
+    xa, xb, za, zb = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
+    a0, a1, c0, c1 = (za, zb, xa, xb) if ridge == "x" else (xa, xb, za, zb)
+    first, last = a0 - overhang, a1 + overhang
+    if rise is None:
+        rise = max(2, round((last - first + 1) * .42))
+    if rise < 1:
+        raise ValueError("rise must be 1 or more")
+    mid, half = (first + last) / 2, (last - first) / 2 + .6
+    height = {t: max(.5, round(2 * rise * math.sqrt(1 - ((t - mid) / half) ** 2)) / 2) for t in range(first, last + 1)}
+    top_of = max(height.values())
+    height = {t: h + rise - top_of if h == top_of else h for t, h in height.items()}
+    parts = max(1, round((c1 - c0) / rib_every))
+    ribs = {c0 + round(k * (c1 - c0) / parts) for k in range(parts + 1)} | set(range(c0 - overhang, c0)) | set(range(c1 + 1, c1 + overhang + 1))
+    plain, count = resolve(material) if not isinstance(material, str) else None, 0
+    up = {-1: "south", 1: "north"} if ridge == "x" else {-1: "east", 1: "west"}
+
+    def put(t, h, c, spec, form=""):
+        nonlocal count
+        p = (c, y + h, t) if ridge == "x" else (t, y + h, c)
+        if cut is not None and cut(*p):
+            return
+        if form:
+            fam = family(spec if isinstance(spec, str) else spec(*p).partition("[")[0].rpartition(":")[2])
+            spec = {"block": fam.block, "slab": _slab(fam) if form == "slab" else None}.get(form) or _stairs(fam, form)
+        else:
+            spec = resolve(spec)(*p)
+        b.set(*p, spec)
+        count += 1
+
+    for t, h in height.items():
+        side = -1 if t < mid else 1
+        outer = height.get(t + side, 0)
+        top, low = math.ceil(h) - 1, min(int(outer), math.ceil(h) - 1)
+        for c in range(c0 - overhang, c1 + overhang + 1):
+            spec = rib if rib is not None and c in ribs else material if plain is None else plain
+            for k in range(low, top + 1):
+                form = "block"
+                if k == top and glass is not None and abs(t - mid) <= 2 and c0 < c < c1 and c not in (ribs if rib is not None else ()):
+                    put(t, k, c, glass)
+                    continue
+                if k == top:
+                    form = "slab" if h % 1 else up[side] if h - outer >= 1 and abs(t - mid) > 1 else "block"
+                put(t, k, c, spec, form)
+            if gable_fill is not None and c in (c0, c1) and a0 <= t <= a1:
+                for k in range(low):
+                    put(t, k, c, gable_fill)
+    return count
 
 
 def dormer(b: Build, x, y, z, facing: str, material: str, wall, glass: str = "glass_pane", trim=None) -> int:

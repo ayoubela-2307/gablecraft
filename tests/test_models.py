@@ -27,6 +27,13 @@ class ModelTests(unittest.TestCase):
             self.assertLessEqual(x1 - x0, 4, state)
             self.assertLessEqual(z1 - z0, 4, state)
 
+    def test_copper_bars_are_drawn_like_iron_bars(self):
+        for name in ("copper_bars", "waxed_copper_bars", "waxed_oxidized_copper_bars"):
+            for sides in ("[east=true,north=false,south=false,west=true]", "[east=false,north=false,south=false,west=false]"):
+                iron, copper = (model_for(f"minecraft:{n}{sides}", CHAIN) for n in ("iron_bars", name))
+                self.assertEqual([(m.frm, m.to) for m in copper or []], [(m.frm, m.to) for m in iron], name)
+                self.assertEqual(faces(copper[0]), {"block/" + name.replace("waxed_", "")})
+
     def test_dried_kelp_block(self):
         f = model_for("minecraft:dried_kelp_block", CHAIN)[0].faces
         self.assertEqual((f["up"], f["north"], f["down"]),

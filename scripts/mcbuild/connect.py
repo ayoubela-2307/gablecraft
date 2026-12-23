@@ -5,6 +5,7 @@
 - doors, tall plants and beds get their missing half.
 Connection properties already present in a state are kept (explicit wins).
 """
+import functools
 from typing import Dict, Optional, Tuple
 
 from .blockstate import AIR, block_id, format_state, parse_state
@@ -15,6 +16,7 @@ DIRS = {"north": (0, 0, -1), "east": (1, 0, 0), "south": (0, 0, 1), "west": (-1,
 CCW = {"north": "west", "west": "south", "south": "east", "east": "north"}
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
+ALL_SIDES = frozenset(("up", "down", "north", "south", "east", "west"))
 # Ids containing one of these markers are not full solid cubes.
 NOT_FULL_MARKERS = (
     "_slab", "_stairs", "_pane", "_fence", "_wall", "door", "trapdoor", "leaves",
@@ -49,6 +51,7 @@ NOT_FULL_ENDS = ("_coral", "_coral_fan", "_coral_wall_fan", "_tulip", "_lantern"
 FULL_SUFFIXES = ("_block", "mushroom_stem", "sea_lantern")
 TALL_PLANTS = {"tall_grass", "large_fern", "sunflower", "lilac", "rose_bush", "peony",
                "pitcher_plant", "tall_seagrass", "small_dripleaf"}
+LONERS = ("pumpkin", "melon", "jack_o_lantern", "shulker_box", "barrier")      # full blocks that no fence, pane or wall joins
 WALL_EXCLUDE = ("wall_torch", "_wall_sign", "_wall_banner", "_wall_head", "wall_skull",
                 "wall_hanging_sign", "wall_fan")
 
@@ -73,6 +76,29 @@ def is_full(state: str) -> bool:
     return not any(m in short for m in NOT_FULL_MARKERS)
 
 
+@functools.lru_cache(maxsize=None)
+def full_faces(state: str) -> frozenset:
+    """The sides that are closed squares: they hold things, and stop light."""
+    bid, props = parse_state(state)
+    n = _short(bid)
+    if n.endswith("_slab"):
+        return {"top": frozenset(("up",)), "double": ALL_SIDES}.get(props.get("type", "bottom"), frozenset(("down",)))
+    if n.endswith("_stairs"):
+        flat, back, shape = "up" if props.get("half") == "top" else "down", props.get("facing", "north"), props.get("shape", "straight")
+        if shape.startswith("outer"):
+            return frozenset((flat,))
+        turn = ("north", "east", "south", "west")
+        more = {"inner_left": -1, "inner_right": 1}.get(shape)
+        return frozenset((flat, back) if more is None else (flat, back, turn[(turn.index(back) + more) % 4]))
+    if n.endswith("_trapdoor"):
+        if props.get("open") == "true":
+            return frozenset((OPPOSITE[props.get("facing", "north")],))
+        return frozenset(("up" if props.get("half") == "top" else "down",))
+    if n in ("farmland", "dirt_path"):
+        return frozenset(("down",))
+    return ALL_SIDES if is_full(state) else frozenset()
+
+
 def _kind(state: str) -> Optional[str]:
     bid = block_id(state)
     if not bid.startswith("minecraft:"):
@@ -82,7 +108,7 @@ def _kind(state: str) -> Optional[str]:
         return "gate"
     if short.endswith("_fence"):
         return "fence"
-    if short.endswith("_pane") or short == "iron_bars":
+    if short.endswith(("_pane", "iron_bars", "copper_bars")):
         return "pane"
     if short.endswith("_wall") and not any(e in short for e in WALL_EXCLUDE):
         return "wall"
@@ -99,17 +125,18 @@ def _gate_allows(gate_state: str, direction: str) -> bool:
 
 def _connects(kind: str, state: str, neighbour: str, direction: str) -> bool:
     nkind = _kind(neighbour)
+    closed = OPPOSITE[direction] in full_faces(neighbour) and not _short(block_id(neighbour)).endswith(LONERS)
     if nkind == "gate":
         return kind in ("fence", "wall") and _gate_allows(neighbour, direction)
     if kind == "fence":
         if nkind == "fence":
             nether = "nether_brick" in state
             return nether == ("nether_brick" in neighbour)
-        return is_full(neighbour)
+        return closed
     if kind == "pane":
-        return nkind in ("pane", "wall") or is_full(neighbour)
+        return nkind in ("pane", "wall") or closed
     if kind == "wall":
-        return nkind in ("wall", "pane") or is_full(neighbour)
+        return nkind in ("wall", "pane") or closed
     return False
 
 
@@ -188,12 +215,16 @@ def _connected(src: Dict[Pos, str], pos: Pos, state: str, keep: bool = True) -> 
     linked = {}
     for d, (dx, dy, dz) in DIRS.items():
         neighbour = src.get((x + dx, y + dy, z + dz), AIR)
+        if neighbour != AIR and _kind(neighbour) == "stairs":           # its corners decide which of its sides are closed
+            there, own = parse_state(neighbour)
+            neighbour = format_state(there, dict(own, shape=_stairs_shape(src, (x + dx, y + dy, z + dz), own)))
         linked[d] = neighbour != AIR and _connects(kind, state, neighbour, d)
     if kind == "wall":
         above = src.get((x, y + 1, z), AIR)
-        tall = is_full(above) or _kind(above) == "wall"
         for d, on in linked.items():
             if d not in props:
+                dx, _, dz = DIRS[d]
+                tall = is_full(above) or _kind(above) == "wall" and _connects("wall", above, src.get((x + dx, y + 1, z + dz), AIR), d)
                 new[d] = ("tall" if tall else "low") if on else "none"
         if "up" not in props:
             sides = {d for d in DIRS if new[d] != "none"}
@@ -238,7 +269,7 @@ def needs_flat_ground(state: str) -> bool:
 
 
 _SOLID = ("_slab", "_stairs", "_fence", "_wall", "campfire", "chest", "_trapdoor", "_bed", "cauldron", "anvil", "composter", "hopper", "lectern",
-          "stonecutter", "grindstone", "enchanting_table", "brewing_stand", "bell", "conduit", "glass_pane", "iron_bars", "cactus")
+          "stonecutter", "grindstone", "enchanting_table", "brewing_stand", "bell", "conduit", "glass_pane", "_bars", "cactus")
 
 
 def buries(state: str) -> bool:
