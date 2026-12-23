@@ -21,7 +21,7 @@ As soon as something moves next to a block, the game checks it. `lint` reports i
 | Kind | Means | Do |
 |---|---|---|
 | `would_drop` | It falls off, falls down, decays or turns to dirt | `physics.mend(b)`, or put the missing support |
-| `would_flow` | Water or lava that spreads into the air beside it | Bank it; leave it when a waterfall is wanted |
+| `would_flow` | Water or lava that spreads into the air beside it | Bank it. A fall drawn with `water[level=8]` down to a source is not reported: it stays as it is |
 | `would_melt` | Ice or snow beside a strong light | `packed_ice`, `snow_block`, or a soul lantern |
 
 Mistakes everybody makes: a lantern hanging from a **top slab or an upside-down stair** (nothing to hang from: their lower face

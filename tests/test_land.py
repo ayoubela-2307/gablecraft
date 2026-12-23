@@ -5,7 +5,7 @@ from collections import Counter
 
 import _paths  # noqa: F401  (puts scripts/ on the path)
 from mcbuild import Build, caves, land, light, nature, physics
-from mcbuild.noise import value_noise3
+from mcbuild.noise import hash01, value_noise3
 
 AIR = "minecraft:air"
 SIDE = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -78,6 +78,17 @@ class Land(unittest.TestCase):
 
 
 class Reading(Land):
+    def test_a_pebble_of_a_trail_is_not_a_building(self):
+        b = world()
+        b.set(10, 13, 10, "mossy_cobblestone_slab[type=bottom]")                # as nature.trail lays them
+        b.set(30, 13, 30, "stone_bricks")
+        b.set(31, 13, 30, "mossy_cobblestone_slab[type=bottom]")                # the foot of a wall
+        ground = land.read(b)
+        self.assertEqual(ground.built, {(30, 30), (31, 30)})
+        land.hill(b, ground, ((2, 2), (22, 22)), 5)
+        self.assertGreater(ground[(10, 10)], 13)
+        self.assertEqual(kind(b, 10, ground[(10, 10)] + 1, 10), "mossy_cobblestone_slab")
+
     def test_plants_and_trees_are_not_the_ground(self):
         b = world(lambda x, z: 10 + x // 12)
         b.set(4, 11, 4, "poppy")
@@ -141,6 +152,7 @@ OPS = {
     "cliff": lambda b, g, a: land.cliff(b, g, a, 9, facing="south"),
     "mountain": lambda b, g, a: land.mountain(b, g, a, 18),
     "canyon": lambda b, g, a: land.canyon(b, g, a, 7),
+    "waterfall": lambda b, g, a: land.waterfall(b, g, a, 7, facing="south"),
 }
 
 
@@ -160,7 +172,7 @@ class Everywhere(Land):
                 was, ground = b.copy(), land.read(b)
                 before = dict(ground)
                 changed = op(b, ground, AREA)
-                if not flat or name in ("hill", "dig", "lake", "cliff", "mountain", "canyon"):
+                if not flat or name in ("hill", "dig", "lake", "cliff", "mountain", "canyon", "waterfall"):
                     self.assertTrue(changed)
                 yield name, was, b, before, ground, changed
 
@@ -181,7 +193,7 @@ class Everywhere(Land):
     def test_the_edge_of_the_file_stays(self):
         """It has to meet the world around it once pasted."""
         everything = [(x, z) for x in range(N) for z in range(N)]
-        for name in ("hill", "dig", "smooth", "cliff", "flatten", "mountain", "canyon"):
+        for name in ("hill", "dig", "smooth", "cliff", "flatten", "mountain", "canyon", "waterfall"):
             b = world(rough)
             ground = land.read(b)
             before = dict(ground)
@@ -199,7 +211,7 @@ class Everywhere(Land):
                     for y in range(rough(x, z) + 1, 14):
                         b.set(x, y, z, "cobblestone")
             return b
-        for name, was, b, before, ground, changed in self.each(make, but=("mountain", "canyon")):      # see theirs: they need more room
+        for name, was, b, before, ground, changed in self.each(make, but=("mountain", "canyon", "waterfall")):      # see theirs: they need more room
             for p in set(was.blocks) | set(b.blocks):
                 if 18 <= p[0] <= 30 and 18 <= p[2] <= 29:
                     self.assertEqual(was.get(*p), b.get(*p), (name, p))
@@ -212,7 +224,7 @@ class Everywhere(Land):
             b.fill(21, 7, 21, 26, 10, 26, AIR)
             b.set(23, 7, 23, "chest")
             return b
-        for name, was, b, before, ground, changed in self.each(make, flat=True, but=("mountain", "canyon")):
+        for name, was, b, before, ground, changed in self.each(make, flat=True, but=("mountain", "canyon", "waterfall")):
             for p, s in was:
                 if "stone_bricks" in s or "chest" in s:
                     self.assertEqual(b.get(*p), s, (name, p))
@@ -230,7 +242,7 @@ class Everywhere(Land):
                 if "poppy" in s:
                     self.assertEqual(y, ground[(x, z)] + 1, name)
             left = sum("poppy" in s for _, s in b)
-            self.assertGreater(left, 0 if name in ("lake", "cliff", "mountain") else 40, name)
+            self.assertGreater(left, 0 if name in ("lake", "cliff", "mountain", "waterfall") else 40, name)
 
     def test_trees_move_whole_or_go_whole(self):
         def make():
@@ -278,6 +290,16 @@ class Everywhere(Land):
             seen = {kind(b, x, y, z) for (x, z), y in ground.items()}
             self.assertFalse(seen & {"grass_block", "dirt", "stone"}, (name, seen))
             self.sound(b, ground, before)
+
+    def test_ore_is_never_the_rock_of_the_place(self):
+        """A copy from a server that hides its ores is full of false ones."""
+        fakes = ("raw_gold_block", "raw_iron_block", "ancient_debris", "infested_stone", "diamond_ore", "nether_quartz_ore")
+        b = world(rough)
+        for (x, y, z), s in list(b.blocks.items()):
+            if s == "minecraft:stone" and hash01(x, y, z, 5) < .9:
+                b.blocks[(x, y, z)] = "minecraft:" + fakes[int(hash01(x, y, z, 6) * 2.99 if hash01(x, y, z, 7) < .8 else 3 + hash01(x, y, z, 6) * 2.99)]
+        ground = land.read(b)
+        self.assertEqual(land._look(b, ground, set(ground)).rock, "minecraft:stone")
 
     def test_nothing_to_change_is_said(self):
         b = world()
@@ -818,7 +840,7 @@ class Canyon(Land):
             land.canyon(b, land.read(b), AREA, 0)
 
     def test_a_refusal_changes_nothing(self):
-        """Nor do a cave or an arch that find no room."""
+        """Nor do a cave, an arch or a waterfall that find no room."""
         b = world(rough)
         house(b, 20, 14, 20)
         oak(b, 16, rough(16, 30) + 1, 30)
@@ -826,7 +848,8 @@ class Canyon(Land):
         ground = land.read(b)
         before = dict(ground)
         small = ((16, 16), (32, 31))
-        for tool in (lambda: land.canyon(b, ground, AREA, 7), lambda: land.cave(b, ground, small), lambda: land.arch(b, ground, small),
+        for tool in (lambda: land.canyon(b, ground, AREA, 7), lambda: land.waterfall(b, ground, AREA, 7, facing="south"),
+                     lambda: land.cave(b, ground, small), lambda: land.arch(b, ground, small),
                      lambda: land.arch(b, ground, ((3, 3), (44, 16)), 4), lambda: land.cave(b, ground, AREA)):
             with self.assertRaisesRegex(ValueError, "room|deep"):
                 tool()
@@ -1123,6 +1146,172 @@ class Arch(Land):
         b = world()
         with self.assertRaisesRegex(ValueError, "room"):
             land.arch(b, land.read(b), ((10, 10), (18, 14)))
+
+
+class Waterfall(Land):
+    SIZE = 80
+    PLACE = ((6, 10), (73, 69))
+
+    def pour(self, height=13, make=None, place=None, facing="south", **how):
+        b = make() if make else world(lambda x, z: 16 + round(1.4 * math.sin(x / 9) * math.cos(z / 8)), self.SIZE)
+        ground = land.read(b)
+        before = dict(ground)
+        changed = land.waterfall(b, ground, place or self.PLACE, height, facing=facing, **how)
+        return b, before, ground, changed
+
+    def falls(self, b):
+        """{column: (lowest, highest)} of the water that falls."""
+        out = {}
+        for (x, y, z), s in b:
+            if s == "minecraft:water[level=8]":
+                low, high = out.get((x, z), (y, y))
+                out[(x, z)] = min(low, y), max(high, y)
+        return out
+
+    def pool(self, b, ground):
+        """The still water where it lands."""
+        falls = self.falls(b)
+        level = min(low for low, _ in falls.values()) - 1
+        return {c for c, y in ground.water.items() if y == level} | set(falls), level
+
+    def test_it_drops_straight_into_a_pool(self):
+        for seed in (0, 1, 2, 3):
+            b, before, ground, changed = self.pour(seed=seed)
+            self.sound(b, ground, before)
+            falls = self.falls(b)
+            self.assertIn(len(falls), range(2, 7), seed)
+            pool, level = self.pool(b, ground)
+            self.assertGreater(len(pool), 45, seed)
+            for (x, z), (low, high) in falls.items():
+                self.assertEqual(low, level + 1)                            # one drop, from the lip to the pool
+                self.assertGreaterEqual(high - low, 9)
+                self.assertEqual({b.get(x, y, z) for y in range(low, high + 1)}, {"minecraft:water[level=8]"})
+                self.assertIn(b.get(x, level, z), ("minecraft:water", "minecraft:water[level=0]"))
+                self.assertIn("water", b.get(x, high + 1, z))
+            self.assertTrue(all(ground.water.get(c, level) <= level for c in changed if c not in falls and c in pool))
+            above = {c for c, y in ground.water.items() if y > level and c not in falls}
+            self.assertGreater(len(above), 10, seed)                        # the stream it comes from
+
+    def test_it_looks_the_way_asked(self):
+        for facing, (i, j) in land.FACING.items():
+            b, before, ground, changed = self.pour(facing=facing, make=lambda: world(lambda x, z: 16, self.SIZE), place=((6, 6), (73, 73)))
+            falls, (pool, level) = self.falls(b), self.pool(b, ground)
+            stream = [c for c, y in ground.water.items() if c not in pool]
+            along = lambda cells: sum(x * i + z * j for x, z in cells) / len(cells)
+            self.assertGreater(along(pool), along(falls) + 1, facing)
+            self.assertGreater(along(falls), along(stream) + 1, facing)
+
+    def test_the_cliff_is_a_curve_of_rock_with_grass_on_top(self):
+        for seed in (0, 1, 2):
+            b, before, ground, changed = self.pour(seed=seed)
+            wall = {c for c in changed if c not in ground.water and ground[c] - min(ground[(c[0] + i, c[1] + j)] for i, j in SIDE) >= 4}
+            self.assertGreater(len(wall), 40)
+            self.assertGreater(max(z for x, z in wall) - min(z for x, z in wall), 8, seed)     # no straight wall
+            seen = Counter(kind(b, x, y, z) for x, z in wall for y in range(min(ground[(x + i, z + j)] for i, j in SIDE) + 2, ground[(x, z)]))
+            self.assertFalse(set(seen) - land.ROCK, seen)
+            self.assertGreater(len(seen), 2)
+            tops = [kind(b, x, ground[(x, z)], z) for x, z in changed if ground[(x, z)] >= 26 and (x, z) not in ground.water]
+            self.assertGreater(tops.count("grass_block"), .7 * len(tops), seed)
+
+    def test_you_walk_from_the_pool_to_the_top_of_the_fall(self):
+        for seed in range(5):
+            b, before, ground, changed = self.pour(seed=seed)
+            pool, level = self.pool(b, ground)
+            beside = lambda cells: {(x + i, z + j) for x, z in cells for i, j in SIDE} - set(ground.water)
+            stream = {c for c, y in ground.water.items() if y > level and c not in pool}
+            reached, todo = beside(pool), list(beside(pool))
+            while todo:
+                x, z = todo.pop()
+                for c in ((x + i, z + j) for i, j in SIDE):
+                    if c in changed and c not in reached and c not in ground.water and abs(ground[c] - ground[(x, z)]) <= 1:
+                        reached.add(c)
+                        todo.append(c)
+            self.assertTrue(reached & beside(stream), seed)
+
+    def test_a_path_only_when_asked(self):
+        b, before, ground, changed = self.pour()
+        self.assertFalse(any("dirt_path" in s or "_log" in s for _, s in b))
+        b, before, ground, changed = self.pour(path=True)
+        self.sound(b, ground, before)
+        path = {(p[0], p[2]) for p, s in b if any(n in s for n in ("dirt_path", "coarse_dirt", "rooted_dirt"))}
+        self.assertGreater(len(path), 40)
+        self.assertGreater(max(ground[c] for c in path) - min(ground[c] for c in path), 9)
+
+    def test_a_hillside_gives_the_side_and_the_height(self):
+        def slope():
+            return world(lambda x, z: 14 + max(0, min(14, (58 - x) // 2)), self.SIZE)
+        b, before, ground, changed = self.pour(None, slope, facing=None)
+        self.sound(b, ground, before)
+        falls, (pool, level) = self.falls(b), self.pool(b, ground)
+        self.assertGreater(sum(x for x, z in pool) / len(pool), sum(x for x, z in falls) / len(falls) + 1)
+        self.assertGreaterEqual(max(high for _, high in falls.values()) - level, 8)
+        with self.assertRaisesRegex(ValueError, "facing"):
+            self.pour(facing=None, make=lambda: world(size=self.SIZE))
+
+    def test_from_a_mountain_side_and_over_falling_land(self):
+        """The land goes on up behind it, and down before it: the stream has its bed, the pool its banks."""
+        for seed in (0, 1, 2):
+            b, before, ground, changed = self.pour(12, lambda: world(lambda x, z: max(8, 60 - int(.75 * z)), self.SIZE), seed=seed)
+            self.sound(b, ground, before)
+            self.assertGreater(len(self.falls(b)), 1)
+
+    def test_other_lands(self):
+        for top, under, rock in (("sand", "sand", "sandstone"), ("red_sand", "red_sand", "red_sandstone"), ("grass_block", "dirt", "deepslate")):
+            b, before, ground, changed = self.pour(make=lambda: world(lambda x, z: 16, self.SIZE, top, under, rock), path=True)
+            self.sound(b, ground, before)
+            if "sand" in top:
+                self.assertFalse({kind(b, *p) for p, _ in b} & {"grass_block", "stone", "mossy_cobblestone", "vine", "dirt"}, top)
+
+    def test_a_house_a_cellar_and_a_wood_beside_it(self):
+        def make():
+            b = world(lambda x, z: 16, self.SIZE)
+            house(b, 14, 16, 50)
+            b.fill(58, 8, 52, 65, 13, 59, "stone_bricks")
+            b.fill(59, 9, 53, 64, 12, 58, AIR)
+            b.set(60, 9, 55, "chest")
+            for x in range(8, 76, 9):
+                for z in range(8, 48, 9):
+                    oak(b, x, 17, z)
+            return b
+        for seed in (0, 1, 2):
+            was = make()
+            b, before, ground, changed = self.pour(make=make, seed=seed)
+            self.sound(b, ground, before)
+            for p in set(was.blocks) | set(b.blocks):
+                if 12 <= p[0] <= 24 and 48 <= p[2] <= 59 or p[1] <= 13 and 58 <= p[0] <= 65 and 52 <= p[2] <= 59:
+                    self.assertEqual(was.get(*p), b.get(*p), p)
+                if was.get(*p) != b.get(*p):
+                    self.assertIn((p[0], p[2]), changed)
+            for (x, z) in ground.water:                                     # no trunk in the water, no leaves in the fall
+                self.assertFalse([y for y in range(ground[(x, z)] + 1, ground.water[(x, z)] + 3) if "oak" in b.get(x, y, z)])
+
+    def test_natural_caves_under_it_are_closed(self):
+        """The water neither runs into a cave beside it nor stands on nothing."""
+        def make():
+            b = world(rough, 80)
+            for x in range(80):
+                for z in range(80):
+                    for y in range(6, rough(x, z)):
+                        if value_noise3(x, y, z, 5, 9) > .6:
+                            b.blocks.pop((x, y, z), None)
+            return b
+        for seed in range(3):
+            b = make()
+            ground = land.read(b)
+            land.waterfall(b, ground, ((6, 10), (73, 69)), 13, facing="south", seed=seed)
+            self.assertFalse([t for t in physics.troubles(b) if t.kind == "would_flow"], seed)
+            for (x, z), level in ground.water.items():
+                self.assertNotEqual(kind(b, x, ground[(x, z)] - 1, z), "air", (seed, x, z))
+
+    def test_it_needs_room(self):
+        b = world()
+        with self.assertRaisesRegex(ValueError, "room"):
+            land.waterfall(b, land.read(b), ((10, 10), (22, 22)), 8, facing="south")
+        with self.assertRaises(ValueError):
+            land.waterfall(b, land.read(b), AREA, 2, facing="south")
+        with self.assertRaisesRegex(ValueError, "deep"):
+            thin = world(lambda x, z: 3)
+            land.waterfall(thin, land.read(thin), AREA, 8, facing="south")
 
 
 class Mending(unittest.TestCase):

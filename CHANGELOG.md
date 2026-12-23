@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 (2026-12-23)
+
+- **Waterfalls**: `land.waterfall` makes a curved cliff with level beds of rock, a stream that drops from it straight into a pool, and a gentle
+  side to walk up (`path=True` lays a trail there). It works on flat land, on a hillside or against a mountain, and leaves buildings,
+  cellars and rivers alone.
+- `physics.troubles` no longer reports a waterfall that stays in place.
+- Terraforming a copy from a server that hides its ores no longer makes cliffs of raw gold or ancient debris: the rock is the real one.
+- The small stones beside a trail are no longer taken for a building: they follow the land.
+
 ## 0.12.3 (2026-12-23)
 
 - Checked in the real game: nothing that needs flat ground holds on a dirt path or a field (torches, lanterns, buttons, levers,

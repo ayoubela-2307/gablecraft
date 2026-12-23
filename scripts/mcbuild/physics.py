@@ -216,6 +216,8 @@ def _find(build) -> Dict[tuple, list]:
     for p, s in blocks.items():
         n = name(s)
         if n in ("water", "lava") or "waterlogged=true" in s:
+            if n == "water" and "level=" in s and "level=0" not in s and name(_rest(blocks, p, "down")) == "water":
+                continue                             # a waterfall: it only goes down
             for side in ("down", "north", "south", "east", "west"):
                 d = SIDES[side]
                 q = (p[0] + d[0], p[1] + d[1], p[2] + d[2])

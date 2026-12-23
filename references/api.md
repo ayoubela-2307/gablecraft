@@ -217,6 +217,7 @@ How to use it all: [nature.md](nature.md).
 `land.dig(b, ground, area, depth=4, water=False, seed=0, rock=None)` — a hollow; the river beside comes in at its level; `water=True` makes a lake.
 `land.flatten(b, ground, area, y=None, seed=0, rock=None)` — a level place; the slope around it is taken inside the area.
 `land.cliff(b, ground, area, height=None, facing=None, seed=0, rock=None)` — a rock face with ledges looking at `facing`; both are found from the slope when left out.
+`land.waterfall(b, ground, area, height=None, facing=None, width=None, path=False, seed=0, rock=None)` — a stream that drops from a curved cliff straight into a pool, with a gentle side to walk up. `height`: from the pool to the lip; `width`: columns of falling water; `path=True`: a trail up.
 `land.smooth(b, ground, area, amount=1.0, steepest=None, seed=0, rock=None)` — gentler land; `steepest=1`: no step higher than a block.
 
 ## Outdoor props (`from mcbuild import props`)

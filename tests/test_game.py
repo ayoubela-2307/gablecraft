@@ -154,6 +154,21 @@ class Physics(unittest.TestCase):
         self.assertEqual([k for k, _ in self.kinds((0, 1, 0, "water"))[0]], ["would_flow"])
         self.assertEqual(self.kinds((0, 0, 0, "water"))[0], [])
 
+    def test_a_waterfall_runs_nowhere_else(self):
+        """Water that is no source only goes down while there is water under it: checked in Minecraft 26.4."""
+        b = Build()
+        b.fill(-3, 0, -3, 3, 0, 3, "stone")
+        b.fill(-3, 1, -3, 3, 1, 3, "stone")
+        b.set(0, 1, 0, "water")
+        for y in range(2, 6):
+            b.set(0, y, 0, "water[level=8]")
+        self.assertEqual(physics.troubles(b), [])
+        b.set(0, 6, 0, "water")                                             # but a source spreads on every side
+        self.assertEqual([t.where for t in physics.troubles(b)], [(0, 6, 0)])
+        b.set(0, 6, 0, "air")
+        b.set(0, 1, 0, "stone")                                             # and so does water that has landed
+        self.assertEqual([t.where for t in physics.troubles(b)], [(0, 2, 0)])
+
     def test_ice_beside_a_lantern(self):
         self.assertEqual([k for k, _ in self.kinds((0, 1, 0, "lantern[hanging=false]"), (1, 1, 0, "ice"))[0]], ["would_melt"])
         self.assertEqual(self.kinds((0, 1, 0, "soul_lantern[hanging=false]"), (1, 1, 0, "ice"))[0], [])

@@ -39,10 +39,11 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 | "a lake", "a pond here" | `land.dig(b, ground, area, 5, water=True)` |
 | "flat, to build on" | `land.flatten(b, ground, land.columns(place, grow=6))` |
 | "a cliff" | `land.cliff(b, ground, area, 10, facing="south")` |
+| "a waterfall", "a cascade here" | `land.waterfall(b, ground, area, 13, facing="south")`: cliff, fall, pool and stream in one call; `path=True` for a trail up to the spring |
 | "make this slope steeper, rocky" | `land.cliff(b, ground, area)`: it finds the side and the height by itself |
 | "softer", "less bumpy", "it looks artificial" | `land.smooth(b, ground, area)`; `amount=0.5` a touch, `3` a lot |
 | "I want to walk up there" | `land.smooth(b, ground, area, steepest=1)` |
-| "a river", "a path", "a waterfall" | `nature.river`, `nature.trail`, `nature.cascade` with this `ground` |
+| "a river", "a path", "a torrent from ledge to ledge" | `nature.river`, `nature.trail`, `nature.cascade` with this `ground` |
 
 `area` is any list of `(x, z)` or `(x, y, z)` cells, such as the selection of the editor, or two opposite corners.
 `land.columns(area, grow=6)` makes it 6 blocks wider on every side.
@@ -70,6 +71,9 @@ print(len(changed), "columns changed,", len(ground.trees), "trees left")
 - **The slopes are inside the area.** The heart of the area gets the full change and its limits get none. For a level place
   of 20 × 20, give 32 × 32 (`grow=6`), and tell the user that the ground is joined 6 blocks around.
 - **A cliff** needs an area 2 to 3 times as deep as it is high: the foot, the face, then the top that joins the land behind.
+- **A waterfall** needs 26 × 26 at least, for a fall of 7 or 8. For 13 give about 65 × 60: the cliff curves round the pool on
+  one side, and the other side is a slope you walk up. On a hillside it finds its side and height by itself; on flat land say
+  `facing`, the side one looks at it from (the house, the path). `width` is the number of columns of water: 2 to 5 look right, more is a sheet.
 - **A lake** of 5 blocks deep needs at least 20 × 20. On a slope the water settles at the lowest bank; when there is no
   room for one, `dig` says so: flatten first, or dig deeper.
 - Change `seed` when the shape does not please: same place, another outline.
@@ -118,6 +122,10 @@ print(s.push("a cliff here"))                   # after you have looked at the p
   `land.read` and `land.mountain`.
 - A picture from above shows nothing of a cave: cut the land open at the height of the hall. Make a `Build` with the
   blocks up to that y and render it.
+- A copy from a server that hides its ores is full of false ones: `land` ignores them when it picks the rock, but a deep cut can still show
+  a few. Turn them into the rock around them first (`_ore` blocks, `raw_*` blocks, `ancient_debris`), if the user agrees.
+- A waterfall made by hand with one source on top of a wall: it spreads over the rock like a flat blue strip. A fall is drawn block by
+  block: sources behind the lip, `water[level=1]` on it, `water[level=8]` all the way down, and sources under it. `land.waterfall` does this.
 - A canyon or a cave in a file that is only a few blocks deep. Ask the user to copy the place from further down.
 - Asking for 20 blocks of height in a small selection: it makes a rock tower, not a hill.
 - Using `nature.terrain` or `Build.fill` on existing land: everything there is lost, and the seams show.
