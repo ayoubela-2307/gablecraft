@@ -8,7 +8,7 @@ import functools
 from typing import Dict, List, NamedTuple, Tuple
 
 from .blockstate import AIR, parse_state
-from .connect import is_full, needs_flat_ground
+from .connect import full_faces, is_full, needs_flat_ground
 
 SIDES = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
 OPPOSITE = {"up": "down", "down": "up", "north": "south", "south": "north", "east": "west", "west": "east"}
@@ -51,28 +51,6 @@ def passable(state: str) -> bool:
     """A player walks through it."""
     n = name(state)
     return state == AIR or n.endswith(THIN) and n not in ("sea_lantern", "jack_o_lantern") or "_trapdoor" in n and "open=true" in state or "potted" in n
-
-
-@functools.lru_cache(maxsize=None)
-def full_faces(state: str) -> frozenset:
-    """The sides that are closed squares: they hold things, and stop light."""
-    n, props = name(state), parse_state(state)[1]
-    if n.endswith("_slab"):
-        return {"top": frozenset(("up",)), "double": ALL}.get(props.get("type", "bottom"), frozenset(("down",)))
-    if n.endswith("_stairs"):
-        flat, back, shape = "up" if props.get("half") == "top" else "down", props.get("facing", "north"), props.get("shape", "straight")
-        if shape.startswith("outer"):
-            return frozenset((flat,))
-        turn = ("north", "east", "south", "west")
-        more = {"inner_left": -1, "inner_right": 1}.get(shape)
-        return frozenset((flat, back) if more is None else (flat, back, turn[(turn.index(back) + more) % 4]))
-    if n.endswith("_trapdoor"):
-        if props.get("open") == "true":
-            return frozenset((OPPOSITE[props.get("facing", "north")],))
-        return frozenset(("up" if props.get("half") == "top" else "down",))
-    if n in ("farmland", "dirt_path"):
-        return frozenset(("down",))
-    return ALL if is_full(state) else frozenset()
 
 
 @functools.lru_cache(maxsize=None)
@@ -290,9 +268,32 @@ _STEADY = {"sand": "sandstone", "red_sand": "red_sandstone", "gravel": "andesite
 def mend(build) -> int:
     """Repair what `troubles` finds, when the answer is plain: a lantern turns over or goes, a plant on the
     wrong ground goes, a path under a lamp becomes dirt, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
-    left for you. Returns the number of blocks changed."""
+    left for you. Grass shut in under a block or under water becomes dirt. Returns the number of blocks changed."""
     cells = [p for p, s in build.blocks.items() if s != AIR]
-    return len(_settle(build.blocks, cells, _lowest(cells)))
+    changed = len(_settle(build.blocks, cells, _lowest(cells)))
+    for p in cells:
+        s = build.blocks.get(p, AIR)
+        bare = "dirt" if s.startswith(("minecraft:grass_block", "minecraft:mycelium")) else "netherrack" if name(s) in NYLIUM else None
+        if bare and _shades(build.blocks.get((p[0], p[1] + 1, p[2]), AIR)):
+            build.blocks[p] = "minecraft:" + bare
+            changed += 1
+    return changed
+
+
+@functools.lru_cache(maxsize=None)
+def _shades(state: str) -> bool:
+    """Grass dies under this block: no light comes through its underside."""
+    n = name(state)
+    if n == "water":                                 # a source, or a fall: a shallow stream lets it live
+        return int(parse_state(state)[1].get("level", "0")) % 8 == 0
+    return "down" in full_faces(state) and not (passable(state) or _fussy(state) or "trapdoor" in n or see_through(state))
+
+
+@functools.lru_cache(maxsize=None)
+def see_through(state: str) -> bool:
+    """Light goes through this block, whatever its shape."""
+    n = name(state)
+    return "glass" in n and n != "tinted_glass" or n.endswith(("_leaves", "water")) or n in ("ice", "frosted_ice", "slime_block", "honey_block", "barrier")
 
 
 def _settle(blocks, cells, lowest) -> List[tuple]:

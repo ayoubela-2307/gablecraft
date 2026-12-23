@@ -139,6 +139,14 @@ In the Nether, the same tools make lakes and falls of lava, basalt pillars and f
 <sub>“A fortress in the Nether, above a sea of lava.” (<a href="examples/gallery/nether_fortress.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Steam and copper
+
+Cog wheels, clocks, pipes, factory chimneys, vaulted roofs and airships one can walk into.
+
+<p align="center"><img src="docs/gallery/airship_works_sw.png" alt="A brick and copper workshop with a clock tower, a railway and an airship moored to it"><br>
+<sub>“A steampunk workshop with an airship moored to it.” (<a href="examples/gallery/airship_works.py">script</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
@@ -170,7 +178,7 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, nine styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether) and nine tested recipes (house,
+checklist, ten styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk) and nine tested recipes (house,
 house with wings, tower, castle, bridge, giant tree, river, harbour, town street).
 
 ## Contributing

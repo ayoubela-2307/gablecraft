@@ -180,6 +180,22 @@ class Physics(unittest.TestCase):
         out = finalize(b)
         self.assertEqual((out.get(1, 0, 1), out.get(0, 0, 0)), ("minecraft:dirt", "minecraft:dirt_path"))
 
+    def test_grass_under_a_block_is_dirt(self):
+        """Without light above, the game turns it to dirt, and nylium to netherrack: better hand over what will be there, and what one can dig."""
+        for on, grows in (("stone", False), ("oak_stairs[facing=north,half=bottom]", False), ("oak_slab[type=bottom]", False), ("water", False), ("water[level=3]", True),
+                          ("oak_slab[type=top]", True), ("glass", True), ("oak_leaves[persistent=true]", True), ("short_grass", True),
+                          ("oak_fence", True), ("lantern[hanging=false]", True), ("oak_trapdoor[half=bottom,open=false]", True), ("azalea", True),
+                          ("snow[layers=1]", True), ("bamboo", True), ("sugar_cane", True), ("leaf_litter", True), ("moss_carpet", True)):
+            for soil, bare in (("grass_block", "dirt"), ("mycelium", "dirt"), ("crimson_nylium", "netherrack"), ("podzol", "podzol")):
+                with self.subTest(on=on, soil=soil):
+                    b = Build()
+                    b.fill(-2, -1, -2, 2, -1, 2, "dirt")
+                    b.fill(-1, 0, -1, 1, 0, 1, soil)
+                    b.set(0, 1, 0, on)
+                    physics.mend(b)
+                    self.assertEqual(b.get(0, 0, 0).partition("[")[0], "minecraft:" + (soil if grows else bare))
+                    self.assertTrue(b.get(1, 0, 1).startswith("minecraft:" + soil))
+
     def test_mend(self):
         _, b = self.kinds((0, 2, 0, "torch"), (2, 2, 0, "sand"), (-2, 2, 0, "oak_leaves"), (0, 3, 2, "lantern[hanging=false]"), (0, 4, 2, "stone"))
         self.assertEqual(physics.mend(b), 4)

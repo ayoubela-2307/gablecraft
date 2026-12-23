@@ -18,6 +18,44 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual((p["north"], p["east"], p["south"], p["west"]),
                          ("false", "true", "false", "true"))
 
+    def test_copper_bars_join_like_iron_bars(self):
+        for bars in ("copper_bars", "waxed_copper_bars", "weathered_copper_bars", "waxed_oxidized_copper_bars"):
+            b = Build()
+            b.fill(0, 0, 0, 2, 0, 0, bars)
+            b.set(0, 0, 1, "stone_brick_wall")
+            b.set(2, 0, 1, "glass_pane")
+            f = finalize(b)
+            self.assertEqual(props(f, 1, 0, 0), {"north": "false", "east": "true", "south": "false", "west": "true"}, bars)
+            self.assertEqual(props(f, 0, 0, 0)["south"], "true")
+            self.assertEqual(props(f, 0, 0, 1)["north"], "low")
+            self.assertEqual(props(f, 2, 0, 1)["north"], "true")
+
+    def test_panes_and_fences_join_the_tall_side_of_a_stair(self):
+        for block in ("glass_pane", "oak_fence", "cobblestone_wall"):
+            no, yes = ("none", "low") if block.endswith("wall") else ("false", "true")
+            for facing, want in (("west", yes), ("east", no), ("north", no)):
+                b = Build()
+                b.set(0, 0, 0, block)
+                b.set(1, 0, 0, f"stone_brick_stairs[facing={facing}]")
+                self.assertEqual(props(finalize(b), 0, 0, 0)["east"], want, (block, facing))
+        b = Build()                                      # an inner corner has two tall sides, an outer one has none
+        b.set(1, 0, 0, "oak_stairs[facing=south]")
+        b.set(1, 0, -1, "oak_stairs[facing=west]")
+        b.set(0, 0, 0, "glass_pane")
+        f = finalize(b)
+        self.assertEqual(props(f, 1, 0, 0)["shape"][:5], "inner")
+        self.assertEqual(props(f, 0, 0, 0)["east"], "true")
+
+    def test_panes_join_a_double_slab_and_an_open_trapdoor_but_not_a_pumpkin(self):
+        for block, want in (("oak_slab[type=double]", "true"), ("oak_slab[type=top]", "false"),
+                            ("oak_trapdoor[facing=east,open=true]", "true"), ("oak_trapdoor[facing=west,open=true]", "false"),
+                            ("pumpkin", "false"), ("melon", "false"), ("carved_pumpkin", "false"), ("jack_o_lantern", "false"),
+                            ("red_shulker_box", "false")):
+            b = Build()
+            b.set(0, 0, 0, "glass_pane")
+            b.set(1, 0, 0, block)
+            self.assertEqual(props(finalize(b), 0, 0, 0)["east"], want, block)
+
     def test_explicit_props_kept(self):
         b = Build()
         b.fill(0, 0, 0, 2, 0, 0, "glass_pane")
@@ -56,6 +94,14 @@ class ConnectTests(unittest.TestCase):
         b.fill(0, 0, 0, 2, 0, 0, "cobblestone_wall")
         b.set(1, 1, 0, "stone")
         self.assertEqual(props(finalize(b), 1, 0, 0)["east"], "tall")
+
+    def test_a_post_on_a_wall_does_not_make_its_arms_tall(self):
+        b = Build()
+        b.fill(0, 0, 0, 2, 0, 0, "cobblestone_wall")
+        b.set(0, 1, 0, "cobblestone_wall")                    # a lone post on the end of the row
+        self.assertEqual(props(finalize(b), 0, 0, 0)["east"], "low")
+        b.fill(1, 1, 0, 2, 1, 0, "cobblestone_wall")          # a second row on the first
+        self.assertEqual(props(finalize(b), 0, 0, 0)["east"], "tall")
 
     def test_stairs_corners(self):
         cases = [((0, 0, -1), "west", "outer_left"),

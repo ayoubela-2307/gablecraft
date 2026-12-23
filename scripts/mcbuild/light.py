@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple
 from .blockstate import AIR, normalize, parse_state
 from .build import Build
 from .connect import is_full
-from .physics import OPPOSITE, SIDES, full_faces, holds, name, passable
+from .physics import OPPOSITE, SIDES, full_faces, holds, name, passable, see_through
 
 Pos = Tuple[int, int, int]
 LEVELS = {
@@ -20,7 +20,6 @@ LEVELS = {
     "soul_campfire": 10, "soul_fire": 10, "crying_obsidian": 10, "redstone_torch": 7, "redstone_wall_torch": 7, "glow_lichen": 7,
     "enchanting_table": 7, "ender_chest": 7, "amethyst_cluster": 5, "large_amethyst_bud": 4, "magma_block": 3, "medium_amethyst_bud": 2,
     "firefly_bush": 2, "brewing_stand": 1, "small_amethyst_bud": 1}
-_SEES = ("_leaves", "water")                         # one level lost, no more
 
 
 def level(state: str) -> int:
@@ -65,15 +64,10 @@ def _spread(blocks, light: Dict[Pos, int], sources) -> None:
                 if light.get(q, 0) >= v - 1:
                     continue
                 s = blocks.get(q, AIR)
-                if s != AIR and OPPOSITE[side] in full_faces(s) and not _clear(s):
+                if s != AIR and OPPOSITE[side] in full_faces(s) and not see_through(s):
                     continue
                 light[q] = v - 1
                 rings[v - 1].append(q)
-
-
-def _clear(state: str) -> bool:
-    n = name(state)
-    return "glass" in n and n != "tinted_glass" or n.endswith(_SEES) or n in ("ice", "frosted_ice", "slime_block", "honey_block", "barrier")
 
 
 def levels(build: Build) -> Dict[Pos, int]:

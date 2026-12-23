@@ -70,7 +70,7 @@ from the block they hang on.
 
 ### `hanging` — lanterns
 
-- `minecraft:lantern[hanging=true]` — under a beam or a ceiling.
+- `minecraft:lantern[hanging=true]` — under a beam or a ceiling; also under a **bottom** slab, never under a top slab.
 - `minecraft:lantern[hanging=false]` — standing on a block.
 
 ### `persistent` — leaves
