@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Union
 from .blockstate import normalize, parse_state
 from .build import AIR, Build
 from .connect import is_full
-from .transform import rotate_state
+from .transform import mirror_state, rotate_state
 
 Pos = tuple
 SIDES = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
@@ -200,6 +200,125 @@ def secret_door(b: Build, x: int, y: int, z: int, facing: str = "south", rock=No
     part.set(*_OUT, "stone_button[face=wall,facing=south,powered=false]")
     part.set(*_IN, "stone_button[face=wall,facing=west,powered=false]")
     return SecretDoor(b, (x, y, z), facing, _remember(b, _set_in(b, part.blocks, x, y, z, facing)), skins)
+
+
+class HiddenStairs:
+    """What hidden_stairs() returns. steps: the cells where they stand when they are out, from the lowest; sill: the fixed
+    one after them; foot, top: the levers; cells: the whole machine."""
+
+    def __init__(self, b, at, facing, flip, count, skins, cells):
+        self.b, self.at, self.facing, self.cells = b, at, facing, cells
+        self._flip, self._count, self._skins = flip, count, skins
+        self.steps = [self._cell(-n, n, 1) for n in range(count)]
+        self.sill = self._cell(-count, count, 1)
+        self.foot = self._cell(5, 1, 1)
+        i, k = _WELL[(count - 1) % 4]
+        self.top = self._cell(i, count + 2, k)
+
+    def _cell(self, i, j, k):
+        i *= self._flip
+        for _ in range(_TURNS[self.facing]):
+            i, k = -k, i
+        return self.at[0] + i, self.at[1] + j, self.at[2] + k
+
+    def _put(self, out):
+        self.cells.update(_set_in(self.b, _flipped(_moving(self._count, self._skins, out), self._flip), *self.at, self.facing))
+
+    def out(self):
+        """The steps stand in front of the wall, as after a pull: to draw them, to check the way, or to deliver them out."""
+        self._put(True)
+
+    def back(self):
+        """In the wall again: this is how it is set, and how a secret is delivered."""
+        self._put(False)
+
+
+_WELL = ((5, -2), (6, -2), (6, -3), (5, -3))         # the dust of the upper lever turns around these columns, from the lowest
+
+
+def _flipped(part, flip):
+    """A part whose steps go up to the left, or its image in a mirror."""
+    return part if flip == 1 else {(-i, j, k): mirror_state(s, "x") for (i, j, k), s in part.items()}
+
+
+def _moving(count, skins, out):
+    """The parts that differ between the steps in the wall and the steps in front of it."""
+    on, part = "true" if out else "false", {}
+    for n in range(count):
+        part[(-n, n, 1)] = skins[n] if out else AIR
+        part[(-n, n, 0)] = "minecraft:piston_head[facing=south,short=false,type=sticky]" if out else skins[n]
+        part[(-n, n, -1)] = f"minecraft:sticky_piston[extended={on},facing=south]"
+        up = "up" if n < count - 1 else "side"
+        part[(-n, n + 1, -2)] = f"minecraft:redstone_wire[east=side,north=none,power={15 - n if out else 0},south=none,west={up}]"
+    part[(1, 1, -2)] = f"minecraft:repeater[delay=4,facing=east,locked=false,powered={on}]"
+    part[(2, 1, -2)] = f"minecraft:comparator[facing=east,mode=compare,powered={on}]"
+    part[(3, 1, -2)] = f"minecraft:waxed_copper_bulb[lit={on},powered=false]"
+    return part
+
+
+def hidden_stairs(b: Build, x: int, y: int, z: int, facing: str = "south", up: str = "left", steps: int = 7, tread=None, rock=None) -> HiddenStairs:
+    """Stairs hidden in a wall: pull a lever and the steps come out, one block each, up to the floor above; pull one again
+    and they go back in. One lever at the foot, one on the floor above, each works from either state; a copper bulb
+    remembers (Minecraft 1.21 or later). Pulls that come too fast do not break it.
+
+    (x, y, z): the block of the wall that is the lowest step; y is the first layer of air in front, facing: the side of that
+    air. up: where they go up, "left" or "right" of who looks at the wall. steps: 2 to 12; the floor to reach is the layer
+    y + steps + 1, above a fixed step (`sill`) set in front of the wall. The machine needs a wall 4 thick with its face, and
+    8 blocks of it beyond the lowest step, on the other side; the room in front is cleared, three high over each step.
+    tread: the block of the steps, a plain full one (default: what the wall has there, so that nothing shows). Holes next to
+    the machine are filled with `rock` (default: what is most common there). Call keep(b) at the end."""
+    if facing not in _TURNS:
+        raise ValueError(f"facing must be one of {', '.join(_TURNS)}, not {facing!r}")
+    if up not in ("left", "right"):
+        raise ValueError(f"up must be left or right, not {up!r}")
+    if type(steps) is not int or not 2 <= steps <= 12:
+        raise ValueError(f"steps must be from 2 to 12, not {steps!r}: dust carries no further")
+    if tread and not movable(normalize(tread)):
+        raise ValueError(f"tread must be a plain full block that a piston moves, not {tread}")
+    s = HiddenStairs(b, (x, y, z), facing, 1 if up == "left" else -1, steps, None, None)
+    q = _TURNS[facing]
+
+    def there(p):
+        """What stands in a cell of the drawing, turned and mirrored as the drawing is."""
+        state = rotate_state(b.get(*s._cell(*p)), -q % 4)
+        return state if s._flip == 1 else mirror_state(state, "x")
+    works = {(-n, n + d, k) for n in range(steps) for d, k in ((0, 0), (0, -1), (0, -2), (1, -2), (2, -2)) if n + d <= steps}
+    works |= {(i, 1, -2) for i in range(1, 6)} | {(5, 1, -1), (5, 1, 0)}
+    well = [(*_WELL[j % 4], j + 1) for j in range(steps)]
+    well = [(i, j, k) for i, k, j in well]
+    works |= {(i, j + d, k) for i, j, k in well for d in (0, 1)}
+    near = {(i + a, j + c, k + e) for i, j, k in works for a, c, e in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+            if k + e <= 0 and j + c <= steps + 1}        # behind the face, and nothing of what stands on the floor above
+    around = Counter(state for state in map(there, sorted(near | works)) if movable(state))
+    rock = normalize(rock) if rock else around.most_common(1)[0][0] if around else "minecraft:stone"
+    if not movable(rock):
+        raise ValueError(f"rock must be a plain full block, not {rock}")
+
+    def solid(p):
+        state = there(p)
+        return state if movable(state) else "minecraft:dirt" if "grass_block" in state else rock
+    skins = [normalize(tread) if tread else solid((-n, n, 0)) for n in range(steps)]
+    part = Build("stairs")
+    for p in near | works:
+        if p in works or "grass_block" not in there(p):          # a lawn above hides the machine as well as rock does
+            part.set(*p, solid(p))
+    for n in range(steps + 1):                       # free for who walks up, and for the steps
+        for d in range(4):
+            part.set(-n, n + d, 1, AIR)
+    part.set(-steps, steps, 1, skins[-1])
+    dust(part, well + [(5, 1, -1)], rock)
+    part.set(4, 1, -2, "repeater[delay=1,facing=east,locked=false,powered=false]")
+    part.set(5, 1, 0, "observer[facing=south,powered=false]")
+    part.set(5, 1, 1, "lever[face=wall,facing=south,powered=false]")
+    i, j, k = well[-1]
+    part.set(i, j + 1, k, "observer[facing=up,powered=false]")
+    part.set(i, j + 2, k, "lever[face=floor,facing=south,powered=false]")
+    part.blocks.update(_moving(steps, skins, False))
+    for n in range(steps - 1):                       # the dust climbs through these
+        part.set(-n, n + 2, -2, AIR)
+    dust(part, well + [(5, 1, -1)], rock)            # again: the repeater and the observers are there now
+    s._skins, s.cells = skins, _remember(b, _set_in(b, _flipped(part.blocks, s._flip), x, y, z, facing))
+    return s
 
 
 def _same(want: str, now: str) -> bool:

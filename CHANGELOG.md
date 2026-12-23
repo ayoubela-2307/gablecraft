@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 (2026-12-23)
+
+- **Stairs that come out of a wall** (`machines.hidden_stairs`): pull a lever and 2 to 12 steps come out, pull again and the wall is smooth. One lever below, one
+  on the floor above; tested in the real game on every side, both ways up, with pulls far too fast. For cellars, laboratories, vaults and attics.
+
 ## 0.17.0 (2026-12-23)
 
 - **Steampunk style**, with its palette, shapes and pitfalls, and a new example, `airship_works.py`: a brick and copper workshop by a canal, with a steam
