@@ -475,7 +475,8 @@ def _about(path: str):
     if any(r.get("Entities") or r.get("entities") for r in regions):
         notes.append("entities")
     blocks = root.get("blocks")
-    if any(r.get("TileEntities") or r.get("BlockEntities") for r in regions) or \
-            isinstance(blocks, list) and any("nbt" in b for b in blocks):
+    held = [t for r in regions for t in r.get("TileEntities") or r.get("BlockEntities") or ()]
+    held += [b["nbt"] for b in blocks if "nbt" in b] if isinstance(blocks, list) else []
+    if any(str(t.get("id", t.get("Id", ""))) != "minecraft:comparator" for t in held):     # these are written again
         notes.append("contents")
     return _release(root), notes

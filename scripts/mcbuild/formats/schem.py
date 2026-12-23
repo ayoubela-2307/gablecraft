@@ -3,7 +3,7 @@ from ..blockstate import AIR, normalize
 from ..build import Build
 from ..nbt import ByteArray, Int, IntArray, List, Short, TAG_COMPOUND, read_nbt, write_nbt
 from ..versions import data_version
-from ._common import grid, prepare
+from ._common import block_data, grid, prepare
 
 MAX_DIM = 0xFFFF
 
@@ -36,7 +36,7 @@ def save_schem(build: Build, path: str, version=None, finalize: bool = True) -> 
         "PaletteMax": Int(len(palette)),
         "Palette": {s: Int(i) for i, s in enumerate(palette)},
         "BlockData": ByteArray([b - 256 if b > 127 else b for b in data]),
-        "BlockEntities": List(TAG_COMPOUND),
+        "BlockEntities": List(TAG_COMPOUND, [{"Id": i, "Pos": IntArray(list(p)), **data} for p, (i, data) in block_data(build).items()]),
     }
     write_nbt(path, root, "Schematic")
 

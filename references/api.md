@@ -221,6 +221,17 @@ How to use it all: [nature.md](nature.md).
 `land.waterfall(b, ground, area, height=None, facing=None, width=None, path=False, seed=0, rock=None)` — a stream that drops from a curved cliff straight into a pool, with a gentle side to walk up. `height`: from the pool to the lip; `width`: columns of falling water; `path=True`: a trail up.
 `land.smooth(b, ground, area, amount=1.0, steepest=None, seed=0, rock=None)` — gentler land; `steepest=1`: no step higher than a block.
 
+## Machines (`from mcbuild import machines`)
+
+Redstone that must still work once the build is finished. Call `keep(b)` last. How to use them: [machines.md](machines.md).
+
+`machines.secret_door(b, x, y, z, facing='south', rock=None)` — a door two wide and two high that looks like the wall, with a button outside and one inside (Minecraft 1.21+). `(x, y, z)`: lowest cell of the opening, on the left seen from outside, one block behind the face; needs rock 10 wide, 6 high, 6 thick. Returns the door: `.close()`, `.open()`, `.opening`, `.outside`, `.inside`, `.cells`.
+`machines.fit(b, machine, x, y, z, facing='south', skin=None)` — a tested circuit (a file or a `Build`) set in the build with its air. `skin={"white_concrete": "stone"}`: other blocks for those that show.
+`machines.dust(b, cells, on='stone')` — redstone dust with the connections the game gives it; it climbs steps of one block.
+`machines.keep(b)` — every machine as it was set, painted rock aside; returns how many blocks had changed. Call it after `light`, `physics` and planting.
+`machines.damaged(b)` — the changed cells of each machine that no longer is as it was set.
+`machines.movable(state)` — whether a sticky piston can carry this block and it carries power: a plain full block.
+
 ## Outdoor props (`from mcbuild import props`)
 
 `(x, y, z)` is the first free block above the ground. Where to put them: [nature.md](nature.md).

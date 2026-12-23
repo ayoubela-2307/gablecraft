@@ -4,7 +4,7 @@ in game, found without looking at a picture.
     for issue in lint(build): print(issue.kind, issue.message)
 
 Kinds: flat_wall, flat_roof, floating, unknown_block, log_infill, door_step, door_blocked, door_gap, bad_steps, zigzag_steps, unreachable, dark, would_drop, would_flow,
-would_melt, contrast. Issues are advice: a modern
+would_melt, machine, contrast. Issues are advice: a modern
 house may have a flat roof on purpose.
 """
 from collections import deque
@@ -13,10 +13,11 @@ from typing import List, NamedTuple, Tuple
 
 from .blockstate import AIR, block_id
 from .build import Build
+from .machines import damaged
 from .physics import troubles
 
 # What the player will meet as a bug in the game; the other kinds are advice about looks.
-BUGS = ("unknown_block", "unreachable", "door_blocked", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap")
+BUGS = ("unknown_block", "unreachable", "door_blocked", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap", "machine")
 _STATE = re.compile(r"[a-z0-9_.:/-]+\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\]")
 FLAT_WALL_MIN = 30
 FLAT_ROOF_MIN = 49
@@ -480,6 +481,12 @@ def _unknown(blocks, pack=None) -> List[Issue]:
     return issues
 
 
+def _machines(build) -> List[Issue]:
+    """A circuit set with machines.py that something changed since: it would not work any more."""
+    return [Issue("machine", f"{len(cells)} blocks of a machine were changed: {', '.join(map(str, cells[:5]))}; call machines.keep(b) last", cells[0])
+            for cells in damaged(build)]
+
+
 def lint(build: Build, pack=None) -> List[Issue]:
     """All issues, sorted by kind then position. `pack` (a resource pack folder, zip or
     client jar) also counts its blocks as known: blocks newer than the bundled pack."""
@@ -491,7 +498,7 @@ def lint(build: Build, pack=None) -> List[Issue]:
     issues = (_flat_walls(blocks, kind) + _flat_roofs(blocks, kind, min_y)
               + _floating(blocks, min_y) + _unknown(blocks, pack)
               + _log_infill(blocks) + _doors(blocks, kind) + _unreachable(blocks, kind) + _steps(blocks) + _door_gaps(blocks) + _blind_windows(blocks, kind) + _dark(build)
-              + [Issue(*t) for t in troubles(build)] + _contrast(build, pack))
+              + [Issue(*t) for t in troubles(build)] + _machines(build) + _contrast(build, pack))
     return sorted(issues, key=lambda i: (i.kind, i.where))
 
 

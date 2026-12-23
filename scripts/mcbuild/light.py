@@ -3,6 +3,7 @@
     light.dark(b)                    # indoor cells at light 0
     light.brighten(b)                # lanterns where they are missing
 """
+import functools
 from collections import deque
 from typing import Dict, List, Optional, Tuple
 
@@ -121,6 +122,16 @@ def _caps(blocks) -> set:
     return out
 
 
+_NO_SPAWN = ("redstone_wire", "redstone_torch", "redstone_wall_torch", "lever", "repeater", "comparator", "tripwire", "tripwire_hook", "rail")
+
+
+@functools.lru_cache(maxsize=None)
+def _gives_power(state: str) -> bool:
+    """The game puts no monster in these."""
+    n = name(state)
+    return n in _NO_SPAWN or n.endswith(("_rail", "_button", "_pressure_plate"))
+
+
 def _indoor_floor(blocks) -> List[Pos]:
     """The cells where a monster could stand inside a building or a cellar: a solid floor, two free
     cells, a ceiling, and walls on three sides at least."""
@@ -136,6 +147,8 @@ def _indoor_floor(blocks) -> List[Pos]:
         p = (x, y + 1, z)
         own = name(blocks.get(p, AIR))
         if not passable(blocks.get(p, AIR)) or not passable(blocks.get((x, y + 2, z), AIR)) or own.endswith(("_trapdoor", "vine", "_door", "ladder")):
+            continue
+        if _gives_power(own) or _gives_power(blocks.get((x, y + 2, z), AIR)):
             continue
         yy = y + 3
         while yy <= min(top[(x, z)], y + 40) and passable(blocks.get((x, yy, z), AIR)):
@@ -194,6 +207,7 @@ def brighten(build: Build, lamp: str = "lantern", area=None, limit: int = 400) -
     solid = {p: s for p, s in blocks.items() if s != AIR}
     light = levels(build)
     hangs, added, tried = lamp.endswith("lantern"), 0, set()
+    kept = {p for machine in getattr(build, "machines", ()) for p in machine}      # a lamp would stop it
     floor = _indoor_floor(solid)
     if area is not None:
         lo, hi = [min(a, b) for a, b in zip(*area)], [max(a, b) for a, b in zip(*area)]
@@ -210,7 +224,7 @@ def brighten(build: Build, lamp: str = "lantern", area=None, limit: int = 400) -
         yy = y + 2
         while yy < y + 24 and solid.get((x, yy, z), AIR) == AIR:
             yy += 1
-        if yy - 1 < y + 2 or not holds(solid.get((x, yy, z), AIR), "down"):
+        if yy - 1 < y + 2 or not holds(solid.get((x, yy, z), AIR), "down") or any((x, k, z) in kept for k in range(y, yy + 1)):
             return None
         at = min(yy - 1, y + 3)
         for k in range(at + 1, yy):
@@ -225,7 +239,7 @@ def brighten(build: Build, lamp: str = "lantern", area=None, limit: int = 400) -
 
     def stand(p) -> Optional[Pos]:
         x, y, z = p
-        if solid.get(p, AIR) != AIR or near_door(p) or not holds(solid.get((x, y - 1, z), AIR), "up"):
+        if solid.get(p, AIR) != AIR or p in kept or near_door(p) or not holds(solid.get((x, y - 1, z), AIR), "up"):
             return None
         sides = sum(not passable(solid.get((x + dx, y, z + dz), AIR)) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         if not sides or sides == 2 and _passage(p):  # never in the way: against a wall or in a dead end
@@ -241,6 +255,9 @@ def brighten(build: Build, lamp: str = "lantern", area=None, limit: int = 400) -
                 continue
             mid = [sum(p[i] for p in group) / len(group) for i in range(3)]
             order = sorted(group, key=lambda p: (sum((p[i] - mid[i]) ** 2 for i in range(3)), p))
+            if not kept.isdisjoint(group):           # the way through a machine is lit from its ends
+                ends = [p for p in floor if p not in kept and any(sum(abs(p[i] - q[i]) for i in range(3)) < 8 for q in group)]
+                order = [p for p in order if p not in kept] or sorted(ends, key=lambda p: (min(sum(abs(p[i] - q[i]) for i in range(3)) for q in group), p))
             at = next(filter(None, map(hang, order[:60])), None) if hangs else None
             at = at or next(filter(None, map(stand, sorted(order[:200], key=lambda p: -sum(
                 not passable(solid.get((p[0] + dx, p[1], p[2] + dz), AIR)) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))))), None)
