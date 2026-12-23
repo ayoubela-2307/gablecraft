@@ -95,9 +95,14 @@ def _plate(short, props, chain):
     return boxes + torch(4, 11, 5, on) + torch(10, 11, 5, on) + torch(7, 2, 3, props.get("mode") == "subtract")
 
 
-def _dust(props, chain):
+def glow(props) -> tuple:
+    """The red of a dust, brighter with its power."""
     power = int(props.get("power", "0")) / 15
-    tint = (int(255 * (power * .6 + (.4 if power else .3))), int(255 * max(0, power * power * .7 - .5)), 0)
+    return int(255 * (power * .6 + (.4 if power else .3))), int(255 * max(0, power * power * .7 - .5)), 0
+
+
+def _dust(props, chain):
+    tint = glow(props)
     ends = [s for s in ("north", "south", "west", "east") if props.get(s, "none") != "none"]
     line = _name(chain, "redstone_dust_line0", "redstone_dust_line")
     if line is None:
