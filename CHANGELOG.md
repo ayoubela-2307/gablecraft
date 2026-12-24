@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 (2026-12-24)
+
+- **Villages** (`mcbuild.village` and the [village](references/recipes/village.md) recipe): `house` and `relatives` make furnished houses that look related without being
+  twins; `settle` turns one to its street, levels its plot on a slope and refuses to run into a neighbour; `street` and `square` are paved, follow the ground and are walked
+  without a jump; `doorstep` joins each door to its street; `stall` sets up the market.
+- `light.dark` and `light.brighten` now see dark corners under sloping roofs (the cap of a mill, a low attic): monsters could appear there.
+- `physics.mend`: sand and gravel at the bottom of a lake with nothing below become stone where they would have fallen and let the water out.
+
 ## 0.19.0 (2026-12-24)
 
 - **A floor that opens on stairs** (`machines.secret_stairs`): pull a lever, six blocks of the floor slide aside and stairs two wide come out of both walls

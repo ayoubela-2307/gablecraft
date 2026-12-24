@@ -139,6 +139,15 @@ In the Nether, the same tools make lakes and falls of lava, basalt pillars and f
 <sub>“A fortress in the Nether, above a sea of lava.” (<a href="examples/gallery/nether_fortress.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Villages
+
+Houses that look related without being copies, set along streets that follow the slope, round a square with its market. Every door opens
+on a way, every house is furnished, and one walks everywhere without a jump.
+
+<p align="center"><img src="docs/gallery/village_sw.png" alt="Eleven timber-framed houses round a paved square with a well and market stalls, on a slope at the edge of a wood"><br>
+<sub>“A village on a slope, with a market square.” (<a href="references/recipes/village.md">recipe</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Steam and copper
 
 Cog wheels, clocks, pipes, factory chimneys, vaulted roofs and airships one can walk into.
@@ -178,8 +187,8 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, ten styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk) and nine tested recipes (house,
-house with wings, tower, castle, bridge, giant tree, river, harbour, town street).
+checklist, ten styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk) and ten tested recipes (house,
+house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village).
 
 ## Contributing
 

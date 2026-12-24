@@ -222,6 +222,18 @@ How to use it all: [nature.md](nature.md).
 `land.waterfall(b, ground, area, height=None, facing=None, width=None, path=False, seed=0, rock=None)` — a stream that drops from a curved cliff straight into a pool, with a gentle side to walk up. `height`: from the pool to the lip; `width`: columns of falling water; `path=True`: a trail up.
 `land.smooth(b, ground, area, amount=1.0, steepest=None, seed=0, rock=None)` — gentler land; `steepest=1`: no step higher than a block.
 
+## Villages (`from mcbuild import village`)
+
+See the [village](recipes/village.md) recipe. `ground` is what `land.read(b)` or `nature.terrain` returned (`land.read` for `settle`: it knows the buildings).
+
+`village.house(width=11, depth=9, storeys=2, wing=None, ground='stone', jetty=('south',), ridge='x', roof='mangrove', trim='dark_oak', pitch='swept', wall='white', wood='dark_oak', colour='spruce', dormers=1, flowers=True, shutters=True, rooms=('living', 'bedroom', 'storage'), chimney='left', accent='red', flip=False, seed=0)` — a furnished house, front to the south: returns `(build, gate)`, `gate` the `(x, z)` in front of its door. `ground`: stone, rubble, brick, timber; `wing=(x0, z0, x1, z1)` comes out of one side by 5 blocks or more; two storeys need 11 wide.
+`village.relatives(n, wood='dark_oak', seed=0)` — the arguments of `n` houses of one family, no two neighbours alike: `village.house(**k)`.
+`village.settle(b, ground, part, gate, at, side='south', y=None, margin=2)` — turns a building so that its door looks to `side`, sets the cell in front of the door at `at`, levels its plot and joins the slope. `ValueError` if it would run into another building. Returns a `Spot`: `door, side, y, foot`.
+`village.street(b, ground, points, width=4, spec=PAVING, slab='cobblestone', fray=0.5, seed=0)` — paved, curved, follows the slope with a slab before each step. Returns `{(x, z): y}`, the ways.
+`village.square(b, ground, x, z, radius=11, spec=PAVING, ring='polished_andesite', y=None, seed=0)` — level and paved; returns its ways too.
+`village.doorstep(b, ground, spot, ways, spec=PAVING, width=3)` — paves from a door to the nearest way.
+`village.stall(b, x, y, z, facing='south', goods='fruit', colour='red', wood='spruce')` — a market stall; `(x, y, z)`: the middle of its counter; goods: fruit, fish, flowers, bread, cloth.
+
 ## Steam and copper (`from mcbuild import steam`)
 
 For the [steampunk](styles/steampunk.md) style, but also clock towers, mills and stations. The copper is waxed, so it keeps its colour.

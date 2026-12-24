@@ -48,6 +48,22 @@ class Light(unittest.TestCase):
                          ("redstone_lamp[lit=true]", 15), ("waxed_weathered_copper_bulb[lit=true]", 8), ("stone", 0), ("furnace[lit=true]", 13)):
             self.assertEqual(light.level("minecraft:" + state), n, state)
 
+    def test_a_low_roof_is_a_wall_too(self):
+        """A beam under a steep ridge (the cap of a mill): the slopes come down beside one's head, it is not outdoors."""
+        b = Build()
+        b.fill(0, 0, 0, 0, 0, 8, "spruce_planks")
+        for x in (-1, 1):
+            b.fill(x, 0, 0, x, 2, 8, "dark_oak_planks")
+        b.fill(0, 3, 0, 0, 3, 8, "dark_oak_planks")
+        for z in (0, 8):
+            b.fill(0, 1, z, 0, 2, z, "dark_oak_planks")
+        self.assertEqual(len(light.dark(b)), 7)
+        porch = Build()                                       # open on three sides: monsters come and go there anyway
+        porch.fill(0, 0, 0, 4, 0, 4, "stone")
+        porch.fill(0, 3, 0, 4, 3, 4, "dark_oak_planks")
+        porch.fill(0, 1, 0, 4, 2, 0, "stone")
+        self.assertEqual(light.dark(porch), [])
+
     def test_dark_room_and_its_lantern(self):
         b = room()
         self.assertEqual(len(light.dark(b)), 64)
