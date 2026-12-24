@@ -87,6 +87,9 @@ Leaves placed by hand must not decay: always `persistent=true`. `nature.tree` an
 
 ### `lit` — campfires, lanterns-like blocks, furnaces
 
+- `minecraft:furnace[facing=north,lit=false]`, the same for `blast_furnace` and `smoker`: always `false`, a schematic brings no fuel. A
+  `brewing_stand` has its three `has_bottle_N=false` for the same reason. For a fire one sees, a
+  campfire, a lantern or a magma block behind iron bars.
 - `minecraft:campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]` — `signal_fire=true` makes tall smoke (chimneys).
 
 ### `snowy`, `distance`... — leave them

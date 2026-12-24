@@ -237,7 +237,8 @@ For the [steampunk](styles/steampunk.md) style, but also clock towers, mills and
 Redstone that must still work once the build is finished. Call `keep(b)` last. How to use them: [machines.md](machines.md).
 
 `machines.secret_door(b, x, y, z, facing='south', rock=None)` — a door two wide and two high that looks like the wall, with a button outside and one inside (Minecraft 1.21+). `(x, y, z)`: lowest cell of the opening, on the left seen from outside, one block behind the face; needs rock 10 wide, 6 high, 6 thick. Returns the door: `.close()`, `.open()`, `.opening`, `.outside`, `.inside`, `.cells`.
-`machines.hidden_stairs(b, x, y, z, facing='south', up='left', steps=7, tread=None, rock=None)` — 2 to 12 steps that come out of a wall when a lever is pulled and go back in at the next pull, one lever below and one above (Minecraft 1.21+). `(x, y, z)`: the wall's block that is the lowest step, `y` the first layer of air; the floor above is `y + steps + 1`; needs a wall 4 thick and 8 blocks of it beyond the lowest step. Returns `.steps`, `.sill`, `.foot`, `.top`, `.cells`, `.out()`, `.back()`.
+`machines.secret_stairs(b, x, y, z, going='east', depth=8, tread=None, rim=None, lamp='ochre_froglight', rock=None)` — a floor that opens on stairs two wide that come out of both walls below, and closes again, one lever above and one below (Minecraft 1.21+). `(x, y, z)`: first cell of the opening for who goes down, on the left hand, `y` the floor itself; `going`: the way down; `depth` 5 to 12: one comes out at `y - depth`, `depth` cells further. The floor slides under what stands on each side, two deep and three long. Returns `.opening`, `.steps`, `.top`, `.foot`, `.cells`, `.open()`, `.close()`.
+`machines.hidden_stairs(b, x, y, z, facing='south', up='left', steps=7, tread=None, rock=None)` — 2 to 12 steps that come out of one wall, up to a floor above that is already open, and go back in (Minecraft 1.21+). `(x, y, z)`: the wall's block that is the lowest step, `y` the first layer of air; the floor above is `y + steps + 1`; needs a wall 6 thick and 9 blocks of it beyond the lowest step. Returns `.steps`, `.sill`, `.foot`, `.top`, `.cells`, `.out()`, `.back()`.
 `machines.fit(b, machine, x, y, z, facing='south', skin=None)` — a tested circuit (a file or a `Build`) set in the build with its air. `skin={"white_concrete": "stone"}`: other blocks for those that show.
 `machines.dust(b, cells, on='stone')` — redstone dust with the connections the game gives it; it climbs steps of one block.
 `machines.keep(b)` — every machine as it was set, painted rock aside; returns how many blocks had changed. Call it after `light`, `physics` and planting.
@@ -297,7 +298,8 @@ How and when: [survival.md](survival.md).
 `light.levels(build)` — `{cell: block light}`.
 `light.level(state)` — the light a block gives, 0 to 15.
 `light.rooms(cells)` — cells grouped by place, the largest first.
-`physics.mend(build)` — repair or remove what the game would drop, and turn grass shut in under a block into dirt; returns the number of blocks changed.
+`physics.mend(build)` — repair or remove what the game would drop, turn grass shut in under a block into dirt and put out empty furnaces; returns the number of blocks changed.
+`physics.put_out(build)` — put out the furnaces, blast furnaces and smokers, which a schematic leaves empty; returns their number. `physics.mend` and `light.brighten` do it.
 `physics.troubles(build)` — what the game would change: `(kind, message, where)`.
 `stock.Stock(spec)` — the blocks somebody has: a file, a text, a list or a dict.
 `stock.materials(build, ground=False)` — `{item: number}`.

@@ -369,7 +369,7 @@ def alchemist(b):
     b.fill(-7, y, 0, -5, y, 0, "dark_oak_planks")
     for x, z, f in ((cx - 3, 0, "west"), (cx, 3, "south"), (cx, -3, "north")):
         elements.window(b, x, y + 2, z, f, height=3, glass="purple_stained_glass_pane", sill="polished_andesite")
-    b.set(cx - 2, y + 1, -1, "brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=false]")
+    b.set(cx - 2, y + 1, -1, "brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
     b.set(cx - 2, y + 1, 0, "barrel[facing=up]")
     b.set(cx - 2, y + 2, 0, "potted_warped_fungus")
     b.set(cx - 2, y + 1, 1, "barrel[facing=up]")
@@ -647,9 +647,9 @@ def furniture(b):
     rug(b, y, 2, "purple", "gray")
 
     y = F[1]                                                              # the brewery
-    against(b, y, 300, "smoker[facing={in},lit=true]", "stone_brick_wall", "stone_brick_wall", "stone_brick_wall", "stone_brick_wall")
+    against(b, y, 300, "smoker[facing={in},lit=false]", "stone_brick_wall", "stone_brick_wall", "stone_brick_wall", "stone_brick_wall")
     against(b, y, 285, "water_cauldron[level=3]")
-    against(b, y, 315, "barrel[facing=up]", "brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=true]")
+    against(b, y, 315, "barrel[facing=up]", "brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
     against(b, y, 330, "barrel[facing=up]", "potted_red_mushroom")
     against(b, y, 40, "dark_oak_planks", "potted_crimson_fungus")
     against(b, y, 55, "barrel[facing={in}]", "barrel[facing={in}]")

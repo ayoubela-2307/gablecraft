@@ -393,7 +393,7 @@ def dinner_roof(b):
     b.set(18, 7, 17, "potted_orange_tulip")
     for x in (15, 20):
         b.set(x, 8, 16, "lantern[hanging=true]")
-    b.set(21, 6, 12, "smoker[facing=west,lit=true]")
+    b.set(21, 6, 12, "smoker[facing=west,lit=false]")
     b.set(21, 7, 12, "mud_brick_wall")
     b.set(21, 6, 11, "mud_bricks")
     b.set(21, 6, 13, "barrel[facing=up]")

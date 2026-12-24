@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0 (2026-12-24)
+
+- **A floor that opens on stairs** (`machines.secret_stairs`): pull a lever, six blocks of the floor slide aside and stairs two wide come out of both walls
+  below; pull again and there is only a floor. 5 to 12 blocks deep, on every side, one lever above and one below.
+- `machines.hidden_stairs`: its levers are held by plain blocks and its observers no longer show. It is now for floors above that are already open.
+- **No furnace burns with nothing in it:** `physics.mend` and `light.brighten` put out empty furnaces, blast furnaces and smokers, and `lint` reports them
+  (`lit_empty`).
+
 ## 0.18.0 (2026-12-23)
 
 - **Stairs that come out of a wall** (`machines.hidden_stairs`): pull a lever and 2 to 12 steps come out, pull again and the wall is smooth. One lever below, one

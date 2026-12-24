@@ -321,7 +321,7 @@ class _Ship:
         b.set(0, 1, stern + 12, f"stripped_{self.frame}_log[axis=y]")                             # the wheel
         b.set(0, 2, stern + 12, f"{self.frame}_trapdoor[facing=south,half=bottom,open=true]")
         b.fill(-1, 1, bow - 8, 1, 1, bow - 6, self.metal["metal"])                                # the engine
-        b.set(0, 1, bow - 9, "blast_furnace[facing=north,lit=true]")
+        b.set(0, 1, bow - 9, "blast_furnace[facing=north,lit=false]")
         b.set(0, 2, bow - 7, self.metal["plate"])
         b.set(0, 3, bow - 7, self._at("rod", facing="up"))
         b.set(2, 1, 2, "barrel[facing=up]")

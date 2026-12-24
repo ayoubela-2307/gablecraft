@@ -166,7 +166,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - The live 3D editor: [references/live-editor.md](references/live-editor.md)
 - Trees, woods, ground and outdoor details: [references/nature.md](references/nature.md)
 - Terraforming, changing land that is already there (hills, mountains, islands, canyons, caves, arches, cliffs, waterfalls, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
-- Redstone inside a build (a secret door in a wall, stairs that come out of one, a circuit from a file, what keeps them working): [references/machines.md](references/machines.md)
+- Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, what keeps them working): [references/machines.md](references/machines.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
 - Learning from real schematics: [references/studying-builds.md](references/studying-builds.md)
 

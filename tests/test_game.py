@@ -196,6 +196,30 @@ class Physics(unittest.TestCase):
                     self.assertEqual(b.get(0, 0, 0).partition("[")[0], "minecraft:" + (soil if grows else bare))
                     self.assertTrue(b.get(1, 0, 1).startswith("minecraft:" + soil))
 
+    def test_an_empty_furnace_is_not_lit(self):
+        """A schematic brings no fuel: a furnace that burns with nothing in it looks wrong, and its light goes with its first use."""
+        b = Build("kitchen")
+        b.fill(0, 0, 0, 12, 0, 12, "stone")
+        for x, n in enumerate(("furnace", "blast_furnace", "smoker")):
+            b.set(x, 1, 0, n + "[facing=south,lit=true]")
+        b.set(5, 1, 0, "furnace[facing=south,lit=false]")
+        b.set(6, 1, 0, "campfire[lit=true]")
+        self.assertEqual([t.kind for t in physics.troubles(b)], ["lit_empty"] * 3)
+        self.assertIn("lit_empty", lint.BUGS)
+        self.assertEqual(physics.mend(b), 3)
+        self.assertEqual(physics.troubles(b), [])
+        self.assertEqual([b.get(x, 1, 0) for x in range(3)], [f"minecraft:{n}[facing=south,lit=false]" for n in ("furnace", "blast_furnace", "smoker")])
+        self.assertIn("lit=true", b.get(6, 1, 0))
+
+    def test_lamps_do_not_count_on_the_light_of_a_furnace(self):
+        b = Build("kitchen")
+        b.fill(0, 0, 0, 8, 5, 8, "stone")
+        b.fill(1, 1, 1, 7, 4, 7, "air")
+        b.set(4, 1, 1, "furnace[facing=south,lit=true]")
+        light.brighten(b)
+        physics.mend(b)
+        self.assertEqual((light.dark(b), physics.troubles(b)), ([], []))
+
     def test_mend(self):
         _, b = self.kinds((0, 2, 0, "torch"), (2, 2, 0, "sand"), (-2, 2, 0, "oak_leaves"), (0, 3, 2, "lantern[hanging=false]"), (0, 4, 2, "stone"))
         self.assertEqual(physics.mend(b), 4)

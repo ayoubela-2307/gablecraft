@@ -6,6 +6,7 @@ from mcbuild import Build, light, lint, machines, paint, physics
 from mcbuild.build import AIR
 from mcbuild.formats import load, save
 from mcbuild.transform import rotate_state
+from redstone_model import Model
 
 TURNS = {"south": 0, "west": 1, "north": 2, "east": 3}
 STEP = {"south": (0, 1), "west": (-1, 0), "north": (0, -1), "east": (1, 0)}
@@ -136,6 +137,34 @@ class SecretDoor(unittest.TestCase):
         self.assertEqual({b.get(*p) for p in d.opening}, {"minecraft:stone"})
 
 
+def beside(p, side):
+    return tuple(a + b for a, b in zip(p, {"up": (0, 1, 0), "down": (0, -1, 0)}.get(side) or (STEP[side][0], 0, STEP[side][1])))
+
+
+def wired(test, s, *states):
+    """In each state, wherever its two levers stand, every part of the machine does what it is drawn doing; and each lever,
+    held by a plain block, changes the dust that one observer watches, whose pulse reaches the bulb."""
+    for state in states:
+        state()
+        cells = dict(s.cells)
+        bulb = next(p for p, t in cells.items() if "copper_bulb" in t)
+        eyes = [p for p, t in cells.items() if "observer" in t]
+        test.assertEqual(len(eyes), 2)
+        for on in ((), (s.top,), (s.foot,), (s.top, s.foot)):
+            with test.subTest(cells=len(cells), state=state.__name__, on=on):
+                now = Model({**cells, **{p: cells[p].replace("powered=false", "powered=true") for p in on}})
+                watched = [beside(e, now.props[e]["facing"]) for e in eyes]
+                test.assertEqual([w for w in now.wrong() if w[0] not in watched], [])
+                test.assertEqual(sorted(now.dust[p] for p in watched), sorted([15] * len(on) + [0] * (2 - len(on))))
+                test.assertEqual(now.power(bulb), 0)
+        for e in eyes:
+            test.assertGreater(Model(cells, fired=[e]).power(bulb), 0)
+        for lever in (s.top, s.foot):
+            props = Model(cells).props[lever]
+            held = beside(lever, "down" if props["face"] == "floor" else {"south": "north", "north": "south", "west": "east", "east": "west"}[props["facing"]])
+            test.assertTrue(machines.movable(cells[held]), cells[held])
+
+
 class HiddenStairs(unittest.TestCase):
     """Steps that come out of a wall, up to the floor above it, and go back in."""
     SPOT = {"south": (14, 28), "north": (14, 0), "west": (0, 14), "east": (28, 14)}
@@ -185,47 +214,11 @@ class HiddenStairs(unittest.TestCase):
                     got[(i, y, k)] = rotate_state(state, -q % 4)
                 self.assertEqual(got, want, facing)
 
-    def test_the_power_goes_from_each_lever_to_each_step(self):
+    def test_it_is_wired_as_it_is_drawn(self):
         for up in ("left", "right"):
-            for steps in (2, 5, 8, 12):
-                with self.subTest(up=up, steps=steps):
-                    b, s = self.set_in(up=up, steps=steps)
-                    power, kinds = {}, {p: physics.name(t) for p, t in s.cells.items()}
-                    joins = lambda p: [k for k, v in physics.parse_state(b.get(*p))[1].items() if k in STEP and v != "none"]
-
-                    def spread(start, level):
-                        todo, end = [(start, level)], set()
-                        while todo:
-                            p, v = todo.pop()
-                            if v <= power.get(p, 0):
-                                continue
-                            power[p] = v
-                            for side in joins(p):
-                                dx, dz = STEP[side]
-                                for dy in (0, 1, -1):
-                                    q = (p[0] + dx, p[1] + dy, p[2] + dz)
-                                    if kinds.get(q) == "redstone_wire":
-                                        todo.append((q, v - 1))
-                                    elif dy == 0:
-                                        end.add(q)
-                        return {q for q in end if kinds.get(q) == "repeater"}
-                    ends = []
-                    for (x, y, z), behind in ((s.top, (0, -2, 0)), (s.foot, (0, 0, -2))):
-                        eye = (x, y - 1, z) if behind[1] else (x, y, z - 1)
-                        self.assertEqual(kinds[eye], "observer")
-                        self.assertIn("facing=up" if behind[1] else "facing=south", b.get(*eye))
-                        power.clear()
-                        ends.append(spread((x + behind[0], y + behind[1], z + behind[2]), 15))
-                    self.assertEqual(ends[0], ends[1])
-                    self.assertEqual(len(ends[0]), 1)             # both reach the same repeater: that of the bulb that remembers
-                    guard = next(p for p, t in s.cells.items() if "repeater[delay=4" in t)
-                    side = -1 if up == "left" else 1
-                    power.clear()
-                    spread((guard[0] + side, guard[1], guard[2]), 15)
-                    for x, y, z in s.steps:                       # dust on the block behind each piston
-                        self.assertIn("sticky_piston[extended=false,facing=south]", b.get(x, y, z - 2))
-                        self.assertGreater(power.get((x, y + 1, z - 3), 0), 0)
-                        self.assertTrue(physics.is_full(b.get(x, y, z - 3)))
+            for steps in range(2, 13):
+                _, s = self.set_in(up=up, steps=steps)
+                wired(self, s, s.back, s.out)
 
     def test_nothing_of_it_shows_but_the_levers(self):
         b, s = self.set_in()
@@ -233,8 +226,8 @@ class HiddenStairs(unittest.TestCase):
         for look in (False, True):
             s.out() if look else s.back()
             seen = {physics.name(b.get(*p)) for p in reached(b, (x, y, z + 3))}
-            self.assertFalse(seen & {"redstone_wire", "repeater", "comparator", "waxed_copper_bulb", "sticky_piston"}, seen)
-            self.assertLessEqual({"lever", "observer"}, seen)
+            self.assertFalse(seen & {"redstone_wire", "repeater", "comparator", "waxed_copper_bulb", "sticky_piston", "observer"}, seen)
+            self.assertIn("lever", seen)
 
     def test_one_can_jump_from_each_step_to_the_next(self):
         b = Build("cellar")
@@ -273,6 +266,131 @@ class HiddenStairs(unittest.TestCase):
         physics.mend(b)
         machines.keep(b)
         self.assertEqual((machines.damaged(b), physics.troubles(b)), ([], []))
+
+
+class SecretStairs(unittest.TestCase):
+    """A floor that opens on stairs: the steps come out of both walls, then nothing is left of them."""
+    TURN = {"east": 0, "south": 1, "west": 2, "north": 3}
+
+    def set_in(self, going="east", depth=8, **more):
+        """A room on a mass of stone, its floor at y=0, with a passage below that starts where the stairs end."""
+        b = Build("house")
+        b.fill(-24, -depth - 3, -24, 24, -1, 24, "stone")
+        b.fill(-24, 0, -24, 24, 0, 24, "spruce_planks")
+        return b, machines.secret_stairs(b, 0, 0, 0, going, depth, **more)
+
+    def test_closed_the_floor_is_the_floor(self):
+        b, s = self.set_in()
+        shown = {(x, z): b.get(x, 0, z) for x in range(-24, 25) for z in range(-24, 25) if b.get(x, 1, z) in (AIR, b.get(*s.top))}
+        self.assertEqual(set(shown.values()), {"minecraft:spruce_planks"})
+        self.assertEqual(len(s.opening), 6)
+        self.assertTrue(set((x, z) for x, _, z in s.opening) <= set(shown))
+        for p in s.steps:
+            self.assertEqual(b.get(*p), AIR)
+
+    def test_nothing_of_it_shows_but_the_levers(self):
+        parts = {"redstone_wire", "repeater", "comparator", "waxed_copper_bulb", "sticky_piston", "observer", "redstone_torch"}
+        b, s = self.set_in()
+        x, y, z = s.foot
+        for look in (s.close, s.open):
+            look()
+            for start in ((0, 2, 0), (x, y, z)):
+                seen = {physics.name(b.get(*p)) for p in reached(b, start)}
+                self.assertFalse(seen & parts, (look.__name__, start, seen & parts))
+                self.assertIn("lever", seen)
+
+    def test_a_lever_is_held_by_a_plain_block(self):
+        b, s = self.set_in()
+        x, y, z = s.top
+        self.assertEqual(b.get(x, y - 1, z), "minecraft:spruce_planks")
+        x, y, z = s.foot
+        self.assertEqual([b.get(x, y, z + k) for k in (-1, 1)].count("minecraft:stone"), 1)
+
+    def test_open_one_climbs_two_abreast(self):
+        for going, q in self.TURN.items():
+            for depth in (5, 8, 12):
+                with self.subTest(going=going, depth=depth):
+                    b, s = self.set_in(going, depth)
+                    s.open()
+                    dx, dz = [(1, 0), (0, 1), (-1, 0), (0, -1)][q]
+                    for side in (0, 1):
+                        x, z = -dz * side, dx * side
+                        for n in range(depth):                    # from the floor down: one lower at each cell
+                            p = (x + dx * n, -1 - n, z + dz * n)
+                            self.assertTrue(physics.is_full(b.get(*p)), p)
+                            self.assertEqual([b.get(p[0], p[1] + k, p[2]) for k in (1, 2, 3)], [AIR] * 3, p)
+                        self.assertEqual(b.get(x - dx, 0, z - dz), "minecraft:spruce_planks")
+                        self.assertEqual(b.get(x + dx * depth, -depth, z + dz * depth), AIR)
+                    self.assertTrue(all(b.get(*p) == AIR for p in s.opening))
+
+    def test_closed_nobody_climbs(self):
+        b, s = self.set_in()
+        for x, y, z in s.steps:                                   # nothing is left under them that would do as stairs
+            if y > -8:
+                self.assertEqual(b.get(x, y - 1, z), AIR)
+
+    def test_it_is_wired_as_it_is_drawn(self):
+        for depth in range(5, 13):
+            _, s = self.set_in(depth=depth)
+            wired(self, s, s.close, s.open)
+
+    def test_it_is_the_same_machine_on_every_side(self):
+        _, east = self.set_in("east")
+        want = east.cells
+        for going, q in self.TURN.items():
+            _, s = self.set_in(going)
+            got = {}
+            for (x, y, z), state in s.cells.items():
+                for _ in range(-q % 4):
+                    x, z = -z, x
+                got[(x, y, z)] = rotate_state(state, -q % 4)
+            self.assertEqual(got, want, going)
+
+    def test_what_hides_the_floor_stays_and_the_rest_gets_a_kerb(self):
+        b, bare = self.set_in(rim="polished_andesite")
+        kerb = {p for p, t in b.blocks.items() if t == "minecraft:polished_andesite"}
+        self.assertEqual(len(kerb), 12)                           # two deep and three long, on each side of the opening
+        self.assertEqual({y for _, y, _ in kerb}, {1})
+        b = Build("house")
+        b.fill(-24, -11, -24, 24, -1, 24, "stone")
+        b.fill(-24, 0, -24, 24, 0, 24, "spruce_planks")
+        for p in kerb:
+            b.set(*p, "bookshelf")
+        s = machines.secret_stairs(b, 0, 0, 0, "east", 8)
+        self.assertTrue(all(b.get(*p) == "minecraft:bookshelf" for p in kerb))
+        self.assertFalse(set(kerb) & set(s.cells))
+
+    def test_a_room_can_be_furnished_and_lit(self):
+        b, s = self.set_in()
+        light.brighten(b)
+        physics.mend(b)
+        machines.keep(b)
+        self.assertEqual((machines.damaged(b), physics.troubles(b)), ([], []))
+        above = {p for p in s.cells if p[1] > 0}
+        self.assertEqual({(x, z) for x, _, z in above}, {(x, z) for x, _, z in s.opening} | {(s.top[0], s.top[2])})
+
+    def test_no_monster_under_the_steps(self):
+        """The steps cut the light when they are out: lamps in the walls of the stairwell and at the end of the passage."""
+        for depth in (5, 8, 12):
+            with self.subTest(depth=depth):
+                b, s = self.set_in(depth=depth)
+                b.fill(-24, 5, -24, 24, 5, 24, "spruce_planks")
+                for w in (-24, 24):
+                    b.fill(w, 1, -24, w, 4, 24, "spruce_planks")
+                    b.fill(-24, 1, w, 24, 4, w, "spruce_planks")
+                b.fill(depth + 1, -depth, -4, depth + 9, -depth + 3, 5, "air")
+                light.brighten(b)
+                s.open()
+                self.assertEqual([p for p in light.dark(b) if p[0] <= depth], [])
+                light.brighten(b)                                 # the steps cut the light of the passage: light the room in both states
+                self.assertEqual(light.dark(b), [])
+                s.close()
+                self.assertEqual(light.dark(b), [])
+
+    def test_what_it_refuses(self):
+        for bad in ({"depth": 4}, {"depth": 13}, {"going": "up"}, {"tread": "glass"}, {"rim": "torch"}, {"lamp": "stone"}, {"lamp": "lantern"}):
+            with self.assertRaises(ValueError):
+                self.set_in(**bad)
 
 
 class Movable(unittest.TestCase):

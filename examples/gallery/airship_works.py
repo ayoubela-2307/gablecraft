@@ -355,7 +355,7 @@ def gallery(b):
     b.set(55, g + 1, 52, "cartography_table")
     b.fill(55, g + 1, 41, 56, g + 1, 41, "barrel[facing=up]")
     b.fill(55, y, 51, 57, y + 1, 54, "bricks")               # the forge
-    b.fill(55, y, 52, 55, y, 53, "blast_furnace[facing=west,lit=true]")
+    b.fill(55, y, 52, 55, y, 53, "blast_furnace[facing=west,lit=false]")
     b.fill(55, y + 1, 51, 55, y + 1, 54, "brick_slab[type=bottom]")
     b.fill(56, y + 2, 52, 57, g - 1, 53, "bricks")
     b.set(52, y, 52, "anvil[facing=north]")
@@ -409,7 +409,7 @@ def furnaces(b):
             for u, f in ((1, "east"), (3, "west")):
                 b.set(x + u, y + 5, z, stairs(EAVES if hoop else "waxed_cut_copper", f))
         for u in (1, 3):
-            b.set(x + u, y, 48, "blast_furnace[facing=south,lit=true]")
+            b.set(x + u, y, 48, "blast_furnace[facing=south,lit=false]")
         b.set(x + 2, y + 1, 48, "polished_blackstone")
         b.set(x + 2, y + 4, 48, "waxed_copper_bulb[lit=true]")
         steam.pipe(b, [(x + 2, y + 6, 45), (x + 2, y + 7, 45)])
@@ -467,7 +467,7 @@ def tower_inside(b):
             (67, bedroom, 49, "red_bed[facing=south,part=foot]"), (68, bedroom, 49, "red_bed[facing=south,part=foot]"),
             (67, bedroom, 50, "red_bed[facing=south,part=head]"), (68, bedroom, 50, "red_bed[facing=south,part=head]"),
             (66, bedroom, 50, "dark_oak_planks"), (66, bedroom + 1, 50, LAMP), (68, bedroom, 43, "chest[facing=west]"),
-            (66, bedroom, 43, stairs("spruce", "south")), (67, bedroom + 1, 42, "brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=false]"),
+            (66, bedroom, 43, stairs("spruce", "south")), (67, bedroom + 1, 42, "brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]"),
             (69, works, 41, "barrel[facing=up]"), (69, works, 42, "smithing_table"), (59, works, 41, "crafting_table"),
             (66, office - 2, 44, HANGING), (66, bedroom - 2, 46, HANGING), (66, CLOCKS - 1, 44, HANGING)):
         b.set(x, yy, z, s)
@@ -641,7 +641,7 @@ def train(b, x=13, z=74):
             b.set(e + u, y + 4, z + w, "stripped_dark_oak_log[axis=y]")
     b.fill(e - 1, y + 5, z - 2, e + 4, y + 5, z + 2, GREEN + "_slab[type=bottom]")
     b.fill(e, y + 5, z - 1, e + 3, y + 5, z + 1, GREEN)
-    b.set(e + 3, y + 2, z, "blast_furnace[facing=west,lit=true]")
+    b.set(e + 3, y + 2, z, "blast_furnace[facing=west,lit=false]")
     b.set(e + 3, y + 3, z, "waxed_cut_copper")
     for u in range(4, 13):                                   # the boiler and the smoke box
         s, t = (iron, iron) if u > 10 else ("waxed_cut_copper",) * 2 if u in (4, 7, 10) else ("waxed_oxidized_copper", "waxed_oxidized_cut_copper")
