@@ -153,13 +153,13 @@ def _indoor_floor(blocks) -> List[Pos]:
         walls, open_air = 0, False
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             for k in range(1, 28):
-                if k <= 3 and top.get((x + dx * k, z + dz * k), -10 ** 6) < y + 3:
-                    open_air = True                  # a recess in an outer wall, a porch
-                    break
                 at = (x + dx * k, y + 2, z + dz * k)
                 c = blocks.get(at)
                 if c is not None and (not passable(c) or "_door" in c) and not _tree(c) and at not in caps:
-                    walls += 1
+                    walls += 1                       # also the slope of a roof that comes down beside one's head
+                    break
+                if k <= 3 and top.get((x + dx * k, z + dz * k), -10 ** 6) < y + 3:
+                    open_air = True                  # a recess in an outer wall, a porch
                     break
         if walls >= 3 and not open_air:
             out.append(p)

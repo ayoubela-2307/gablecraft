@@ -194,7 +194,8 @@ looking at real examples if you can ([references/studying-builds.md](references/
 [giant tree](references/recipes/giant-tree.md) (`references/recipes/giant-tree.md`),
 [river](references/recipes/river.md) (`references/recipes/river.md`: a winding river with a footbridge, a ford and a landing stage),
 [harbour](references/recipes/harbour.md) (`references/recipes/harbour.md`: quay, jetty, breakwater and boats),
-[street](references/recipes/street.md) (`references/recipes/street.md`: a town street of terraced houses with shops).
+[street](references/recipes/street.md) (`references/recipes/street.md`: a town street of terraced houses with shops),
+[village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market).
 Recipes shared by other users: [references/recipes/community/README.md](references/recipes/community/README.md) and the files beside it (`new community/<name> my.py`).
 `python "<skill dir>/scripts/mcbuild" new wings tavern.py` starts your script from a recipe: adapt it rather than starting
 from zero; for something with no recipe, combine the closest ones.

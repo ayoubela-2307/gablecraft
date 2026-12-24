@@ -285,7 +285,8 @@ def put_out(build) -> int:
 def mend(build) -> int:
     """Repair what `troubles` finds, when the answer is plain: a lantern turns over or goes, a plant on the
     wrong ground goes, a path under a lamp becomes dirt, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
-    left for you. Grass shut in under a block or under water becomes dirt, empty furnaces go out. Returns the number of blocks changed."""
+    left for you. Grass shut in under a block or under water becomes dirt, empty furnaces go out; the lowest sand of a lake with
+    nothing below becomes stone, or the lake would drain. Returns the number of blocks changed."""
     cells = [p for p, s in build.blocks.items() if s != AIR]
     changed = len(_settle(build.blocks, cells, _lowest(cells))) + put_out(build)
     for p in cells:
@@ -294,7 +295,18 @@ def mend(build) -> int:
         if bare and _shades(build.blocks.get((p[0], p[1] + 1, p[2]), AIR)):
             build.blocks[p] = "minecraft:" + bare
             changed += 1
+    for (x, z), y in _lowest(cells).items():
+        bed = y
+        while name(build.blocks.get((x, bed, z), AIR)) in FALLS:
+            bed += 1
+        if bed > y and _wet(build.blocks.get((x, bed, z), AIR)):
+            build.blocks[(x, y, z)] = "minecraft:stone"
+            changed += 1
     return changed
+
+
+def _wet(state: str) -> bool:
+    return name(state) in ("water", "seagrass", "tall_seagrass", "kelp", "kelp_plant", "sea_pickle") or "waterlogged=true" in state
 
 
 @functools.lru_cache(maxsize=None)
