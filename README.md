@@ -156,6 +156,14 @@ Cog wheels, clocks, pipes, factory chimneys, vaulted roofs and airships one can 
 <sub>“A steampunk workshop with an airship moored to it.” (<a href="examples/gallery/airship_works.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Gothic stone
+
+Pointed arches, rib vaults, coloured windows with tracery, roses, flying buttresses, pinnacles and spires: from a village chapel to a cathedral one visits from the crypt to the bells.
+
+<p align="center"><img src="docs/gallery/gothic_cathedral_sw.png" alt="A white Gothic cathedral with two stone spires, dark roofs, a green copper spire over the crossing and flying buttresses, on a paved square"><br>
+<sub>“A Gothic cathedral with a crypt and a stair up to the bells.” (<a href="examples/gallery/gothic_cathedral.py">script</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
@@ -187,8 +195,8 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, ten styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk) and ten tested recipes (house,
-house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village).
+checklist, eleven styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk, gothic) and eleven tested recipes (house,
+house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village, chapel).
 
 ## Contributing
 

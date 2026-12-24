@@ -161,6 +161,8 @@ elements.timber_frame(b, 0, 0, 12, 8, 5, 9, "dark_oak", infill, step=4)   # uppe
   of glass blocks, never panes and blocks mixed (`elements.door` does it; `elements.flush_doors` when windows come last); or put a post between.
 - A floor above the ground needs a **step in front of every door**: `elements.door(...,
   step="spruce")` (lint `door_step`; lint `door_blocked` when a block stands in the way).
+- **Pillars first, doorways between them:** in a hall with pillars along its walls, open each room in the middle of a bay, never behind a pillar that hides
+  half of it (lint `door_hidden`). Look from both sides: what stands in the room counts too.
 - Give doors a frame (`frame="dark_oak"`: posts and a lintel) so the wood around them is not
   the same flat panel.
 - Porch roofs, arches and walkways: **2 blocks of headroom** wherever people walk in or out;

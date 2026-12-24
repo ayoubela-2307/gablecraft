@@ -95,6 +95,44 @@ class ConnectTests(unittest.TestCase):
         b.set(1, 1, 0, "stone")
         self.assertEqual(props(finalize(b), 1, 0, 0)["east"], "tall")
 
+    def test_walls_are_those_of_the_game(self):
+        """Read in the game, 26.4: 16 patterns of arms (+x 1, -x 2, +z 4, -z 8) under each block; ^ where there is a post."""
+        corners, always, bars = "^^^.^^^^^^^^.^^.", "^" * 16, "^^^.^^^^^^^^^^^."
+        table = {
+            ("low", "low", corners): ["air", "stone_brick_slab[type=top]", "cobweb", "iron_chain[axis=x]", "iron_trapdoor[half=top]"],
+            ("tall", "tall", corners): ["stone", "glass", "stone_brick_slab[type=bottom]", "stone_brick_stairs[facing=north,half=bottom]", "white_carpet", "moss_carpet",
+                                        "oak_leaves[persistent=true]", "iron_trapdoor[half=bottom]"],
+            ("low", "low", always): ["stone_brick_wall", "lantern", "soul_lantern[hanging=false]", "torch", "redstone_torch", "oak_fence", "candle[candles=1]", "iron_chain[axis=y]",
+                                     "lightning_rod", "end_rod[facing=up]", "stone_pressure_plate", "flower_pot", "skeleton_skull", "hopper", "chest", "iron_bars", "copper_bars",
+                                     "oak_sign", "white_banner"],
+            ("tall", "low", bars): ["oak_fence_gate[facing=north]"]}
+        for (along_x, along_z, posts), covers in table.items():
+            for over in covers:
+                b = Build("w")
+                for m in range(16):
+                    b.set(5 * m, 1, 0, "stone_brick_wall")
+                    for k, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+                        if m >> k & 1:
+                            b.set(5 * m + dx, 1, dz, "stone_brick_wall")
+                    if over != "air":
+                        b.set(5 * m, 2, 0, over)
+                out = finalize(b)
+                with self.subTest(over=over):
+                    states = [out.get(5 * m, 1, 0) for m in range(16)]
+                    self.assertEqual("".join("^" if "up=true" in s else "." for s in states), posts)
+                    for m, s in enumerate(states):
+                        for k, (d, tall) in enumerate((("east", along_x), ("west", along_x), ("south", along_z), ("north", along_z))):
+                            self.assertIn(f"{d}={tall if m >> k & 1 else 'none'}", s)
+
+    def test_a_post_goes_down_through_the_wall_below(self):
+        b = Build("w")
+        for y in range(3):
+            b.fill(0, y, 0, 4, y, 0, "stone_brick_wall")
+        b.set(2, 3, 0, "lantern")
+        out = finalize(b)
+        self.assertEqual(["up=true" in out.get(2, y, 0) for y in range(3)], [True] * 3)
+        self.assertEqual(["up=true" in out.get(1, y, 0) for y in range(3)], [False] * 3)
+
     def test_a_post_on_a_wall_does_not_make_its_arms_tall(self):
         b = Build()
         b.fill(0, 0, 0, 2, 0, 0, "cobblestone_wall")

@@ -181,7 +181,8 @@ about 100 blocks wide: more detail per part, slower and costlier.
 [desert](references/styles/desert.md) (`references/styles/desert.md`),
 [frozen](references/styles/frozen.md) (`references/styles/frozen.md`),
 [nether](references/styles/nether.md) (`references/styles/nether.md`: black fortresses over lava, and how the land tools work in the Nether),
-[steampunk](references/styles/steampunk.md) (`references/styles/steampunk.md`: brick and copper works, cog wheels, clocks, airships).
+[steampunk](references/styles/steampunk.md) (`references/styles/steampunk.md`: brick and copper works, cog wheels, clocks, airships),
+[gothic](references/styles/gothic.md) (`references/styles/gothic.md`: cathedrals, abbeys, chapels; rib vaults, rose windows, flying buttresses, spires).
 For another style, start from the closest one and change the palette and roof shapes, after
 looking at real examples if you can ([references/studying-builds.md](references/studying-builds.md)).
 
@@ -195,7 +196,8 @@ looking at real examples if you can ([references/studying-builds.md](references/
 [river](references/recipes/river.md) (`references/recipes/river.md`: a winding river with a footbridge, a ford and a landing stage),
 [harbour](references/recipes/harbour.md) (`references/recipes/harbour.md`: quay, jetty, breakwater and boats),
 [street](references/recipes/street.md) (`references/recipes/street.md`: a town street of terraced houses with shops),
-[village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market).
+[village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market),
+[chapel](references/recipes/chapel.md) (`references/recipes/chapel.md`: a small vaulted church with coloured windows, buttresses and a bell).
 Recipes shared by other users: [references/recipes/community/README.md](references/recipes/community/README.md) and the files beside it (`new community/<name> my.py`).
 `python "<skill dir>/scripts/mcbuild" new wings tavern.py` starts your script from a recipe: adapt it rather than starting
 from zero; for something with no recipe, combine the closest ones.
@@ -204,6 +206,7 @@ from zero; for something with no recipe, combine the closest ones.
 `windmill_farm.py` (tower mill and sails, gambrel barn, fields), `wizard_cliff.py` (cliffs, river, waterfall, towers, hanging
 bridge), `paris_corner.py` (city block, mansard and dome, shop front, courtyard), `coaching_inn.py` (inn around a yard, coach passage, gallery),
 `airship_works.py` (steampunk: vaulted machine hall, clock tower, airship, railway, canal with a lock, crane, steamer),
+`gothic_cathedral.py` (towers with bells, nave, transept, choir with chapels, crypt, organ, attic; cloister, graveyard, square),
 `nether_fortress.py` (crag in a lake of lava, basalt mountain, Nether forests; curtain walls, skull gate, keep with throne hall, bridges),
 `waterfall_manor.py` (terraformed land: mountain, waterfall, river, lake; L-shaped manor on a terrace, water mill, jetty),
 `castle_on_hill.py` (wards that follow the hill, slanted curtain walls, ravine, drawbridge, climbing road), `fishing_village.py` (quay,

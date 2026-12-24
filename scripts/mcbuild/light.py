@@ -152,7 +152,7 @@ def _indoor_floor(blocks) -> List[Pos]:
             continue
         walls, open_air = 0, False
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            for k in range(1, 28):
+            for k in range(1, 97):                           # a long nave is indoors too
                 at = (x + dx * k, y + 2, z + dz * k)
                 c = blocks.get(at)
                 if c is not None and (not passable(c) or "_door" in c) and not _tree(c) and at not in caps:
