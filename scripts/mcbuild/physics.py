@@ -230,6 +230,9 @@ def _find(build) -> Dict[tuple, list]:
         cells = [p for p, f in wet if f == fluid]
         if cells:
             found[("would_flow", fluid, "spreads into the air beside it")] = cells
+    for p, s in blocks.items():
+        if _burns_empty(s):
+            found.setdefault(("lit_empty", name(s), "burns with nothing in it: lit=false, a schematic brings no fuel"), []).append(p)
     cold = {p: s for p, s in blocks.items() if name(s) in ("ice", "snow", "snow_block", "frosted_ice")}
     if cold:
         from .light import levels
@@ -265,12 +268,26 @@ def _drops(blocks, cells, lowest) -> Dict[tuple, list]:
 _STEADY = {"sand": "sandstone", "red_sand": "red_sandstone", "gravel": "andesite", "suspicious_sand": "sandstone", "suspicious_gravel": "andesite"}
 
 
+@functools.lru_cache(maxsize=None)
+def _burns_empty(state: str) -> bool:
+    return name(state) in ("furnace", "blast_furnace", "smoker") and "lit=true" in state
+
+
+def put_out(build) -> int:
+    """Put out every furnace, blast furnace and smoker: a schematic brings neither fuel nor food, and one that burns with nothing
+    in it looks wrong. Returns their number. `mend` and `light.brighten` do it."""
+    lit = [p for p, s in build.blocks.items() if _burns_empty(s)]
+    for p in lit:
+        build.blocks[p] = build.blocks[p].replace("lit=true", "lit=false")
+    return len(lit)
+
+
 def mend(build) -> int:
     """Repair what `troubles` finds, when the answer is plain: a lantern turns over or goes, a plant on the
     wrong ground goes, a path under a lamp becomes dirt, sand in the air becomes sandstone, leaves are made to stay. Doors and ladders are
-    left for you. Grass shut in under a block or under water becomes dirt. Returns the number of blocks changed."""
+    left for you. Grass shut in under a block or under water becomes dirt, empty furnaces go out. Returns the number of blocks changed."""
     cells = [p for p, s in build.blocks.items() if s != AIR]
-    changed = len(_settle(build.blocks, cells, _lowest(cells)))
+    changed = len(_settle(build.blocks, cells, _lowest(cells))) + put_out(build)
     for p in cells:
         s = build.blocks.get(p, AIR)
         bare = "dirt" if s.startswith(("minecraft:grass_block", "minecraft:mycelium")) else "netherrack" if name(s) in NYLIUM else None
@@ -351,7 +368,7 @@ def _repair(blocks, found) -> Tuple[List[tuple], List[tuple]]:
 
 def troubles(build) -> List[Trouble]:
     """Everything the game would change, one line per kind of block: "would_drop" (breaks, falls, turns
-    to something else), "would_flow" (water or lava that spreads), "would_melt". `mend` repairs most."""
+    to something else), "would_flow" (water or lava that spreads), "would_melt", "lit_empty" (a furnace). `mend` repairs most."""
     out = []
     for (kind, n, why), cells in _find(build).items():
         cells.sort(key=lambda c: (c[1], c[0], c[2]))

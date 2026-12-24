@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple
 from .blockstate import AIR, normalize, parse_state
 from .build import Build
 from .connect import is_full
-from .physics import OPPOSITE, SIDES, full_faces, holds, name, passable, see_through
+from .physics import OPPOSITE, SIDES, full_faces, holds, name, passable, put_out, see_through
 
 Pos = Tuple[int, int, int]
 LEVELS = {
@@ -195,8 +195,9 @@ def rooms(cells) -> List[List[Pos]]:
 def brighten(build: Build, lamp: str = "lantern", area=None, limit: int = 400) -> int:
     """Hang a lamp in every dark indoor place until none is left: from the ceiling (on a chain when it is
     high), else on the floor in a corner. lamp: lantern, soul_lantern (keeps ice), a copper lantern, or a
-    torch. area=((x0, y0, z0), (x1, y1, z1)): only there. Call it last, after the furniture. Returns
-    the number of lamps added."""
+    torch. area=((x0, y0, z0), (x1, y1, z1)): only there. Call it last, after the furniture. Furnaces are put out
+    first: they are empty. Returns the number of lamps added."""
+    put_out(build)
     blocks = build.blocks
     solid = {p: s for p, s in blocks.items() if s != AIR}
     light = levels(build)

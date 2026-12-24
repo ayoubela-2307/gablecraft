@@ -338,7 +338,7 @@ def chimney(b):
         b.set(x, 6, 9, "stone_bricks")
         b.set(x, 5, 9, stack)
         b.set(x, 4, 9, stair("stone_brick", "north", "top"))
-    b.set(10, 2, 9, "smoker[facing=south,lit=true]")
+    b.set(10, 2, 9, "smoker[facing=south,lit=false]")
     b.set(11, 2, 9, "furnace[facing=south,lit=false]")
     for x, z in ((10, 8), (11, 8), (10, 9), (11, 9)):        # smoke under a slab on four legs
         b.set(x, 19, z, "stone_brick_wall" if (x + z) % 2 else "campfire[facing=north,lit=true,signal_fire=true]")

@@ -4,7 +4,7 @@ in game, found without looking at a picture.
     for issue in lint(build): print(issue.kind, issue.message)
 
 Kinds: flat_wall, flat_roof, floating, unknown_block, log_infill, door_step, door_blocked, door_gap, bad_steps, zigzag_steps, unreachable, dark, would_drop, would_flow,
-would_melt, machine, contrast. Issues are advice: a modern
+would_melt, lit_empty, machine, contrast. Issues are advice: a modern
 house may have a flat roof on purpose.
 """
 from collections import deque
@@ -17,7 +17,7 @@ from .machines import damaged
 from .physics import troubles
 
 # What the player will meet as a bug in the game; the other kinds are advice about looks.
-BUGS = ("unknown_block", "unreachable", "door_blocked", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap", "machine")
+BUGS = ("unknown_block", "unreachable", "door_blocked", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap", "machine", "lit_empty")
 _STATE = re.compile(r"[a-z0-9_.:/-]+\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\]")
 FLAT_WALL_MIN = 30
 FLAT_ROOF_MIN = 49
