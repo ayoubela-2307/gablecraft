@@ -35,6 +35,11 @@ class Light(unittest.TestCase):
         self.assertNotIn((15, 1, 0), lit)
         self.assertEqual(lit[(3, 2, 0)], 11)
 
+    def test_a_long_hall_is_indoors_from_end_to_end(self):
+        b = Build()
+        b.hollow(0, 0, 0, 12, 34, 90, "bedrock")            # the nave of a cathedral
+        self.assertEqual(len(light.dark(b)), 11 * 89)
+
     def test_walls_stop_it_glass_does_not(self):
         for block, through in (("stone", False), ("glass", True), ("oak_slab[type=double]", False), ("oak_leaves", True), ("glass_pane", True)):
             b = Build()

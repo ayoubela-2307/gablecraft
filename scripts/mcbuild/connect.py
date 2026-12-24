@@ -99,6 +99,28 @@ def full_faces(state: str) -> frozenset:
     return ALL_SIDES if is_full(state) else frozenset()
 
 
+# Thin blocks that cover their whole cell below, and those that stand on its middle only.
+_FLAT_BELOW = ("carpet", "_leaves", "snow", "campfire", "lectern", "stonecutter", "enchanting_table", "daylight_detector", "repeater", "comparator")
+_ON_THE_MIDDLE = ("_fence", "_fence_gate", "_wall", "_pane", "bars", "torch", "lantern", "candle", "chain", "_rod", "flower_pot", "_skull", "_head", "hopper", "chest", "_sign",
+                  "_banner", "_pressure_plate", "cake", "anvil", "brewing_stand", "cactus")
+
+
+@functools.lru_cache(maxsize=None)
+def _covers(above: str) -> str:
+    """What a block hides of the top of the wall it stands on: "all", "middle", "x" or "z" (that arm and the middle), or nothing."""
+    bid, props = parse_state(above)
+    n = _short(bid)
+    if "down" in full_faces(above) or n.endswith(_FLAT_BELOW):
+        return "all"
+    if n.endswith("_fence_gate"):
+        return "" if props.get("open") == "true" else "x" if props.get("facing", "north") in ("north", "south") else "z"
+    if props.get("hanging") == "true" or props.get("axis", "y") != "y" or n.endswith("_rod") and props.get("facing", "up") not in ("up", "down"):
+        return ""
+    if n.startswith("potted_") or n.endswith(_ON_THE_MIDDLE) and not n.endswith(("wall_torch", "wall_skull", "wall_head", "piston_head")):
+        return "middle"
+    return ""
+
+
 def _kind(state: str) -> Optional[str]:
     bid = block_id(state)
     if not bid.startswith("minecraft:"):
@@ -221,15 +243,21 @@ def _connected(src: Dict[Pos, str], pos: Pos, state: str, keep: bool = True) -> 
         linked[d] = neighbour != AIR and _connects(kind, state, neighbour, d)
     if kind == "wall":
         above = src.get((x, y + 1, z), AIR)
+        hidden = _covers(above)
         for d, on in linked.items():
             if d not in props:
                 dx, _, dz = DIRS[d]
-                tall = is_full(above) or _kind(above) == "wall" and _connects("wall", above, src.get((x + dx, y + 1, z + dz), AIR), d)
+                tall = hidden == "all" or hidden == ("x" if dx else "z") \
+                    or _kind(above) == "wall" and _connects("wall", above, src.get((x + dx, y + 1, z + dz), AIR), d)
                 new[d] = ("tall" if tall else "low") if on else "none"
         if "up" not in props:
-            sides = {d for d in DIRS if new[d] != "none"}
-            straight = sides in ({"north", "south"}, {"east", "west"})
-            new["up"] = "false" if straight else "true"
+            up = (new["north"] == "none") != (new["south"] == "none") or (new["east"] == "none") != (new["west"] == "none") \
+                or all(new[d] == "none" for d in DIRS)
+            if not up and _kind(above) == "wall":           # a post goes down through the walls below it
+                up = "up=true" in _connected(src, (x, y + 1, z), above, keep)
+            if not up and hidden and not (new["north"] == new["south"] == "tall" or new["east"] == new["west"] == "tall"):
+                up = True
+            new["up"] = "true" if up else "false"
     else:
         for d, on in linked.items():
             if d not in props:

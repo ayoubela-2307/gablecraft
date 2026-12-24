@@ -3,7 +3,7 @@ in game, found without looking at a picture.
 
     for issue in lint(build): print(issue.kind, issue.message)
 
-Kinds: flat_wall, flat_roof, floating, unknown_block, log_infill, door_step, door_blocked, door_gap, bad_steps, zigzag_steps, unreachable, dark, would_drop, would_flow,
+Kinds: flat_wall, flat_roof, floating, unknown_block, log_infill, door_step, door_blocked, door_hidden, door_gap, bad_steps, zigzag_steps, unreachable, dark, would_drop, would_flow,
 would_melt, lit_empty, machine, contrast. Issues are advice: a modern
 house may have a flat roof on purpose.
 """
@@ -17,7 +17,7 @@ from .machines import damaged
 from .physics import troubles
 
 # What the player will meet as a bug in the game; the other kinds are advice about looks.
-BUGS = ("unknown_block", "unreachable", "door_blocked", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap", "machine", "lit_empty")
+BUGS = ("unknown_block", "unreachable", "door_blocked", "door_hidden", "would_drop", "dark", "floating", "door_step", "would_melt", "bad_steps", "door_gap", "machine", "lit_empty")
 _STATE = re.compile(r"[a-z0-9_.:/-]+\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\]")
 FLAT_WALL_MIN = 30
 FLAT_ROOF_MIN = 49
@@ -226,6 +226,60 @@ def _doors(blocks, kind) -> List[Issue]:
     return issues
 
 
+def _hidden_doorways(blocks, kind) -> List[Issue]:
+    """Doorways, with or without doors, whose way is half closed by a pillar, a partition or a cupboard right in front of the wall."""
+    from .physics import passable
+    known = {AIR: True}
+
+    def free(x, y, z):
+        s = blocks.get((x, y, z), AIR)
+        f = known.get(s)
+        if f is None:
+            f = known[s] = passable(s) or block_id(s).endswith(("_door", "_fence_gate", "carpet"))
+        return f
+
+    def wall(x, y, z):                                      # a jamb: full blocks, so no fence, no hedge and no rock
+        s = blocks.get((x, y, z))
+        return s is not None and kind(s)[1]
+
+    def lintel(x, y, z):
+        return not free(x, y, z) and not _natural(block_id(blocks[(x, y, z)]))
+
+    def stand(x, y, z):
+        return free(x, y, z) and free(x, y + 1, z) and not free(x, y - 1, z)
+    found = {}
+    for x, y, z in blocks:
+        y += 1                                              # feet on this block
+        if not free(x, y, z) or not free(x, y + 1, z) or free(x, y - 1, z):
+            continue
+        for i, k in ((1, 0), (0, 1)):                       # along the wall; the way goes through it along (k, i)
+            if not (wall(x - i, y, z - k) and wall(x - i, y + 1, z - k)):
+                continue
+            wide = 1
+            while wide < 6 and stand(x + i * wide, y, z + k * wide):
+                wide += 1
+            ex, ez = x + i * wide, z + k * wide
+            if not 2 <= wide <= 5 or not (wall(ex, y, ez) and wall(ex, y + 1, ez)):
+                continue
+            high = next((h for h in (2, 3, 4) if all(lintel(x + i * a, y + h, z + k * a) for a in range(wide))), None)
+            if high is None or not all(wall(x - i, y + h, z - k) and wall(ex, y + h, ez) for h in range(2, high)):
+                continue                                    # a gap between two pieces of furniture, not a doorway
+            for d in (1, -1):
+                dx, dz = k * d, i * d
+                def open_(a):
+                    return free(x + i * a + dx, y, z + k * a + dz)
+                shut = [a for a in range(wide) if not open_(a) and not free(x + i * a + dx, y + 1, z + k * a + dz)
+                        and not block_id(blocks[(x + i * a + dx, y, z + k * a + dz)]).endswith(("_leaves", "bamboo", "_wart_block"))]
+                if not shut or len(shut) == wide or {0, wide - 1} <= set(shut):
+                    continue                                # free, a wall across, or a way that narrows on both sides
+                pillar = shut[0] > 0 and shut[-1] < wide - 1 or (open_(-1) or open_(-2) if shut[0] == 0 else open_(wide) or open_(wide + 1))
+                if pillar:                                  # else the wall itself goes on there: a thicker jamb, the corner of a room
+                    a = shut[0]
+                    found[(x + i * a + dx, y, z + k * a + dz)] = (x, y, z)
+    return [Issue("door_hidden", f"{block_id(blocks[p])[10:]} at {p} stands in front of a part of the doorway at {way}: move the doorway "
+                  "between two pillars, or the pillar beside it", p) for p, way in sorted(found.items())]
+
+
 def _door_gaps(blocks) -> List[Issue]:
     """Panes in a window that touches a door: they stand in the middle of their block, the door on the edge, with a gap between."""
     from .elements import _door_window
@@ -262,6 +316,9 @@ def _steps(blocks) -> List[Issue]:
                 k += 1
             n += k - 1
         return n
+    def ridge(x, y, z, dx, dz):
+        """One block wide with nothing on either side: the coping of a flying buttress, not a way."""
+        return all(free(x + s * dz + k * dx, y - h, z + s * dx + k * dz) for s in (-1, 1) for k in (0, 1) for h in (0, 1))
     issues, high = [], []
     for (x, y, z), s in blocks.items():
         f = stair(x, y, z)
@@ -270,7 +327,7 @@ def _steps(blocks) -> List[Issue]:
         dx, dz = _DOOR_DIRS[f]
         above, low = stair(x + dx, y + 1, z + dz), (x - dx, y, z - dz)
         if above and is_full(blocks.get(low, AIR)) and free(low[0], y + 1, low[2]) and free(low[0], y + 2, low[2]) \
-                and row(x, y, z, f) <= 6:
+                and row(x, y, z, f) <= 6 and not ridge(x, y, z, dx, dz):
             high.append((x, y, z))                         # the ground before the first step is as high as its top
         if above and above != f:
             ex, ez = _DOOR_DIRS[above]
@@ -413,7 +470,7 @@ def _on_the_ground(region, soil, nb) -> bool:
 
 
 def _blind_windows(blocks, kind) -> List[Issue]:
-    """Glass with a solid wall right behind it: the opening was never cut through."""
+    """Windows with a solid wall right behind them: the opening was never cut through. A rib or a beam before a few panes is no such wall."""
     def full(p):
         s = blocks.get(p)
         return s is not None and kind(s)[1] and "glass" not in s and not any(f in s for f in _INSIDE)
@@ -421,10 +478,11 @@ def _blind_windows(blocks, kind) -> List[Issue]:
     def open_(p):
         s = blocks.get(p)
         return s is None or not kind(s)[1] and "glass" not in s
-    blind = set()
+    blind, glass = set(), set()
     for (x, y, z), s in blocks.items():
         if "glass" not in s:
             continue
+        glass.add((x, y, z))
         for dx, dz in ((1, 0), (0, 1)):
             if (x + dz, y, z + dx) not in blocks or (x - dz, y, z - dx) not in blocks:
                 continue                             # the wall runs the other way
@@ -435,8 +493,12 @@ def _blind_windows(blocks, kind) -> List[Issue]:
     def nb(c):
         x, y, z = c
         return ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1), (x, y + 1, z), (x, y - 1, z))
+
+    def window(c):                                       # mullions one block wide part the glass of one window
+        x, y, z = c
+        return ((x + i, y + j, z + k) for i, j, k in _N26 + tuple((2 * i, 2 * j, 2 * k) for i, j, k in _N26 if abs(i) + abs(j) + abs(k) == 1))
     return [Issue("blind_window", f"{len(r)} pane{'s' if len(r) > 1 else ''} at {min(r)} in front of a solid wall: cut the wall behind, or "
-                  "recess the window", min(r)) for r in _regions(blind, nb)]
+                  "recess the window", min(r)) for w in _regions(glass, window) if 3 * len(blind & set(w)) >= len(w) for r in _regions(blind & set(w), nb)]
 
 
 def _floating(blocks, min_y) -> List[Issue]:
@@ -497,7 +559,7 @@ def lint(build: Build, pack=None) -> List[Issue]:
     min_y = min(p[1] for p in blocks)
     issues = (_flat_walls(blocks, kind) + _flat_roofs(blocks, kind, min_y)
               + _floating(blocks, min_y) + _unknown(blocks, pack)
-              + _log_infill(blocks) + _doors(blocks, kind) + _unreachable(blocks, kind) + _steps(blocks) + _door_gaps(blocks) + _blind_windows(blocks, kind) + _dark(build)
+              + _log_infill(blocks) + _doors(blocks, kind) + _hidden_doorways(blocks, kind) + _unreachable(blocks, kind) + _steps(blocks) + _door_gaps(blocks) + _blind_windows(blocks, kind) + _dark(build)
               + [Issue(*t) for t in troubles(build)] + _machines(build) + _contrast(build, pack))
     return sorted(issues, key=lambda i: (i.kind, i.where))
 

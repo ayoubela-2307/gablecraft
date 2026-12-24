@@ -245,6 +245,72 @@ class LastDarkCornerTests(unittest.TestCase):
         self.assertEqual(light.dark(b), [])
 
 
+class HiddenDoorwayTests(unittest.TestCase):
+    """A pillar, a cupboard or a partition right in front of a part of a doorway."""
+
+    def hall(self, post, wide=2, spec="polished_deepslate", turn=False, tall=6, door=False):
+        """Two rooms with an opening `wide` between them at 0..wide-1; `post`: (along, away) of a pillar."""
+        b = Build("hall")
+        at = (lambda a, y, d: (d, y, a)) if turn else (lambda a, y, d: (a, y, d))
+        for a in range(-6, wide + 6):
+            for d in range(-6, 7):
+                b.set(*at(a, 0, d), "spruce_planks")
+                b.set(*at(a, 6, d), "spruce_planks")
+                for y in range(1, 6):
+                    if abs(d) == 6 or a in (-6, wide + 5) or d == 0 and not (0 <= a < wide and y < 4):
+                        b.set(*at(a, y, d), "stone_bricks")
+        if door:
+            for a in range(wide):
+                b.set(*at(a, 1, 0), "oak_door[facing=south,half=lower]")
+                b.set(*at(a, 2, 0), "oak_door[facing=south,half=upper]")
+                b.set(*at(a, 3, 0), "stone_bricks")
+        if post:
+            for y in range(1, tall):
+                b.set(*at(post[0], y, post[1]), spec)
+        return b
+
+    def test_a_pillar_before_half_of_a_doorway(self):
+        for turn in (False, True):
+            for away in (1, -1):
+                for a in (0, 1):
+                    self.assertIn("door_hidden", kinds(self.hall((a, away), turn=turn)), (turn, away, a))
+
+    def test_a_post_of_logs_or_two_blocks_of_furniture_hide_it_too(self):
+        self.assertIn("door_hidden", kinds(self.hall((0, 1), spec="spruce_log")))
+        self.assertIn("door_hidden", kinds(self.hall((2, 1), 3, spec="bookshelf", tall=3)))
+
+    def test_a_pillar_beside_it_is_right(self):
+        for a in (None, -1, 2):
+            for away in (1, -1):
+                self.assertNotIn("door_hidden", kinds(self.hall(a if a is None else (a, away))), (a, away))
+
+    def test_a_low_piece_of_furniture_hides_nothing(self):
+        self.assertNotIn("door_hidden", kinds(self.hall((0, 1), 3, spec="chest", tall=2)))
+
+    def test_a_pillar_before_one_leaf_of_a_double_door(self):
+        self.assertIn("door_hidden", kinds(self.hall((1, 1), door=True)))
+        self.assertNotIn("door_hidden", kinds(self.hall((2, 1), door=True)))
+
+    def test_a_doorway_that_narrows_in_steps(self):
+        from mcbuild import gothic
+        b = self.hall(None, 7)
+        for d in (-1, -2):                                  # the wall is thicker, the opening narrower at each layer
+            for a in range(-5, 12):
+                for y in range(1, 6):
+                    if not (-d <= a < 7 + d and y < 4):
+                        b.set(a, y, d, "stone_bricks")
+        self.assertNotIn("door_hidden", kinds(b))
+        c = Build("portal")
+        c.fill(-12, 0, -9, 12, 0, 12, "stone_bricks")
+        c.fill(-12, 1, 0, 12, 20, 4, "stone_bricks")
+        gothic.portal(c, 0, 1, 4, "south")
+        self.assertNotIn("door_hidden", kinds(c))
+
+    def test_it_is_a_bug_to_fix(self):
+        from mcbuild import lint
+        self.assertIn("door_hidden", lint.BUGS)
+
+
 class DoorStepTests(unittest.TestCase):
     def test_a_flower_is_not_a_step(self):
         b = plot()

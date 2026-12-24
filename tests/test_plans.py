@@ -138,6 +138,26 @@ class Reported(unittest.TestCase):
         with self.assertRaises(ValueError):
             elements.spiral_stairs(b, 0, 0, 1, 11, 2, "spruce", landings=(6,))
 
+    def test_no_landing_hangs_low_over_the_steps_that_lead_to_it(self):
+        for r in (1, 2, 3):
+            for low in range(6, 12):
+                for high in range(5, 27):
+                    b = Build("t")
+                    top = low + high
+                    elements.spiral_stairs(b, 0, 0, 1, top, r, "spruce", arrive="north", landings=(low,))
+                    free = lambda p: b.get(*p) == "minecraft:air"
+                    start = next(p for p in b.blocks if p[1] == 1 and "stairs" in b.get(*p))
+                    seen, todo = {(start[0], 2, start[2])}, [(start[0], 2, start[2])]
+                    for x, y, z in todo:
+                        for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            for q in ((x + i, y, z + k), (x + i, y + 1, z + k)):
+                                climbs = q[1] > y and not free((x, y + 2, z))
+                                if q not in seen and not climbs and free(q) and free((q[0], q[1] + 1, q[2])) and not free((q[0], q[1] - 1, q[2])):
+                                    seen.add(q)
+                                    todo.append(q)
+                    with self.subTest(r=r, low=low, top=top):
+                        self.assertIn((0, top + 1, -r), seen)
+
     def test_things_the_game_would_drop(self):
         b = Build()
         b.fill(0, 0, 0, 4, 0, 4, "stone")

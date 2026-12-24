@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0 (2026-12-24)
+
+- **Gothic style**, with its palette, proportions and pitfalls, and a new example, `gothic_cathedral.py`: a cathedral with two towers, a crypt, a choir with five chapels,
+  an organ, bells one climbs to, the oak frame under the roof, a cloister, a graveyard and a square.
+- **Gothic stonework** (`gothic`): `arch`, `window` (coloured glass, mullions, tracery), `rose`, `portal`, `arcade`, `gable`, `rib_vault`, `apse_vault`, `apse_openings`, `round_roof`,
+  `buttress`, `flying_buttress`, `pinnacle` and `spire`.
+- **Chapel recipe:** a small vaulted church for a village, a graveyard or a castle.
+- `elements.spiral_stairs`: with some heights, a landing hung two blocks above the steps that lead to it, and nobody could climb past it. The next flight now starts further on.
+- `light.dark` and `light.brighten` see the floor of very long rooms (a nave, a tunnel): they were taken for outdoors.
+- `lint` finds doorways half hidden by a pillar, a partition or a cupboard (`door_hidden`): it happened where rooms were cut into a hall whose pillars already stood.
+- `lint`: a flying buttress is no longer taken for a bad flight of stairs, nor a rib before a corner of a window for a wall nobody cut (`bad_steps`, `blind_window`).
+- Walls (`stone_brick_wall`...) get the exact shape the game gives them: posts under lanterns, fences, chests or signs, tall sides under stairs, slabs, leaves and carpets, no post
+  at a plain crossing. Checked against the game with 37 blocks and 16 patterns.
+
 ## 0.20.0 (2026-12-24)
 
 - **Villages** (`mcbuild.village` and the [village](references/recipes/village.md) recipe): `house` and `relatives` make furnished houses that look related without being

@@ -544,7 +544,8 @@ def spiral_stairs(b: Build, cx: int, cz: int, y0: int, y1: int, r: int, material
     for stop in [*sorted(landings), y1]:
         if not start <= stop <= y1:
             raise ValueError("landings must lie between y0 and y1")
-        first = (end - (stop - start)) % n if arrive is not None else 0
+        level = max(0, 3 - (stop - start) % n) if start > y0 else 0      # end on flat cells, or the landing hangs low over the steps below
+        first = (end - level - (stop - start)) % n if arrive is not None else 0
         if start > y0:                               # from the door to the foot of the next flight
             k = (end + 1) % n
             while k != first:
@@ -556,6 +557,9 @@ def spiral_stairs(b: Build, cx: int, cz: int, y0: int, y1: int, r: int, material
             nx, nz = path[(first + k + 1) % n]
             facing = _STEP_FACING[(nx - x, nz - z)]
             b.set(x, start + k, z, f"{stairs}[facing={facing},half=bottom,shape=straight]")
+            count += 1
+        for k in range(level):
+            b.set(path[(end - k) % n][0], stop, path[(end - k) % n][1], fam.block)
             count += 1
         start = stop + 1
     return count
