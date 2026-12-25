@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.0 (2026-12-25)
+
+- **Sound and light** (`signals`): lights that flash for ever in rows of cabinets, an alarm for red lamps, a machine that makes an unbearable noise, and the lines that link them.
+  Lines get their repeaters by themselves, and a line where no power arrives is refused. Tried in the real game.
+- **Signs with words:** `props.sign`. The words of signs are now kept when a schematic is opened, turned, copied and saved, in the three formats.
+- **Server room recipe**, a section on data centres in the modern style, and a new example, `data_centre.py`: two halls of servers, a core of light, a control room with the
+  lever nobody should pull, cooling towers that smoke, solar panels, generators, a car park.
+- The critique of a big build is much faster with the textures of the game: they were opened again for every kind of block.
+- `physics.troubles` finds standing signs and banners with nothing under them.
+
 ## 0.21.0 (2026-12-24)
 
 - **Gothic style**, with its palette, proportions and pitfalls, and a new example, `gothic_cathedral.py`: a cathedral with two towers, a crypt, a choir with five chapels,

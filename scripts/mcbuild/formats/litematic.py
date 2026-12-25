@@ -5,7 +5,7 @@ from ..blockstate import AIR
 from ..build import Build
 from ..nbt import Int, List, Long, LongArray, TAG_COMPOUND, read_nbt, write_nbt
 from ..versions import data_version
-from ._common import block_data, entry_state, grid, palette_entry, prepare
+from ._common import block_data, entry_state, grid, palette_entry, prepare, read_words
 
 MASK64 = (1 << 64) - 1
 
@@ -53,7 +53,7 @@ def save_litematic(build: Build, path: str, version=None, finalize: bool = True)
                 "Size": xyz(w, h, l),
                 "BlockStatePalette": List(TAG_COMPOUND, [palette_entry(s) for s in palette]),
                 "BlockStates": LongArray(signed),
-                "TileEntities": List(TAG_COMPOUND, [{"id": i, **xyz(*p), **data} for p, (i, data) in block_data(build).items()]),
+                "TileEntities": List(TAG_COMPOUND, [{"id": i, **xyz(*p), **data} for p, (i, data) in block_data(build, version).items()]),
                 "Entities": List(TAG_COMPOUND),
                 "PendingBlockTicks": List(TAG_COMPOUND),
                 "PendingFluidTicks": List(TAG_COMPOUND),
@@ -92,4 +92,6 @@ def load_litematic(path: str) -> Build:
                     if s != AIR:
                         b.blocks[(ox + x, oy + y, oz + z)] = s
                     i += 1
+        for t in region.get("TileEntities", ()):
+            read_words(b, (ox + int(t.get("x", 0)), oy + int(t.get("y", 0)), oz + int(t.get("z", 0))), t)
     return b

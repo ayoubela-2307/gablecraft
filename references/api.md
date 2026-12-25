@@ -278,6 +278,25 @@ Redstone that must still work once the build is finished. Call `keep(b)` last. H
 `machines.damaged(b)` — the changed cells of each machine that no longer is as it was set.
 `machines.movable(state)` — whether a sticky piston can carry this block and it carries power: a plain full block.
 
+## Sound and light (`from mcbuild import signals`)
+
+Lights that flash for ever, an alarm, a machine that makes an unbearable noise, and the lines between them. How to use them: [machines.md](machines.md).
+
+`signals.Circuit(b, on='stone')` — a circuit being drawn; `on` holds the dust. Draw every part first, lay them with `done()`. Its methods:
+
+- `c.lever(x, y, z, going='south', block='red_concrete', facing='north')`: a lever on a plain block that stands on the floor, its wire under that floor. Returns the cell where the line begins.
+- `c.line(corner, corner, ...)`: dust from corner to corner in the direction of the power, flat or one up or down a step; repeaters come by themselves.
+- `c.part(drawing, x, y, z, turns=0)`: a drawing of your own, `{(i, j, k): block or "wire"}`; `c.add(cells)`: blocks already set that belong to the circuit (a lamp under a line).
+- `c.done()`: lays the dust and the repeaters, remembers the machine; `ValueError` where no power arrives.
+
+Each part returns `.start` (where the line that feeds it ends), `.end` (where a line leaves it), `.voices`, `.lamps` and `.cells`:
+
+`signals.noise(c, x, y, z, going='east', long=4)` — the noise machine: 7 + `long` blocks along `going`, 12 across, 3 high; heard 48 blocks away through any wall (Minecraft 1.20+).
+`signals.alarm(c, x, y, z, going='east')` — a slow beat for red lamps, as long as it is fed: 4 long, 3 across, 1 high.
+`signals.busy(c, x, y, z, going='east')` — an uneven beat that starts by itself and never stops: 12 long, 8 across, 3 high, in the dark.
+`signals.blinkers(c, x, y, z, going='south', length=24, delays=(1, 2, 2, 3, 4), sides=(-1, 1), lamp=None, body='black_concrete')` — the inside of a row of cabinets whose lights run along it, fed from under the floor. `sides`: 1 the left of `going`, -1 its right.
+`signals.starved(b, cells)` — the dust, repeaters, lamps and notes among `cells` that no power can reach.
+
 ## Outdoor props (`from mcbuild import props`)
 
 `(x, y, z)` is the first free block above the ground. Where to put them: [nature.md](nature.md).
@@ -285,6 +304,7 @@ Redstone that must still work once the build is finished. Call `keep(b)` last. H
 `props.well(b, x, y, z, wood='spruce', stone='cobblestone', seed=0)` — 5 wide with its roof.
 `props.lamp_post(b, x, y, z, style='hanging', wood='spruce', height=4, facing='south', light='lantern')` — styles: `lantern, hanging, double, stone`.
 `props.bench(b, x, y, z, facing='south', wood='spruce', length=2)`
+`props.sign(b, x, y, z, facing='south', lines=('',), wood='oak', colour='black', glow=False)` — a sign with its words, 1 to 4 lines of 15 letters, on the wall behind it or standing. `glow` with white or yellow on dark wood is read from afar. The words are saved in every format; the renders show the board only.
 `props.cart(b, x, y, z, facing='south', wood='spruce', load='hay', seed=0)` — loads: `hay, barrels, pumpkins, logs, flowers, empty`.
 `props.woodpile(b, x, y, z, facing='south', kind='spruce', length=4, height=2, seed=0)`
 `props.crates(b, x, y, z, n=5, seed=0)`

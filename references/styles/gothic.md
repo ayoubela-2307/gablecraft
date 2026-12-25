@@ -73,5 +73,5 @@ A pointed arch rises by nearly its width (the default of `gothic.arch`). When it
 - Coloured glass panes: they show gaps in deep openings. The tools set full glass blocks, one block behind the face.
 - Round ends drawn with square corners. `apse_openings` puts the arches and windows on the curve.
 - Closed hollows above the vaults. Fill them with rubble as the builders did, or lay a floor there and hang lamps.
-- Trees in front of the façade or against the choir: keep both in view.
+- Trees in front of the facade or against the choir: keep both in view.
 - Lamps only at the top: with a vault 34 high the floor stays black. Hang them on chains, 5 to 9 blocks above the floor.

@@ -6,15 +6,18 @@ gardens, woodpiles. A few, placed where they are used, do more for a scene than 
 import math
 from typing import Dict, Optional
 
-from .build import Build
+from .build import Build, Words
 from .elements import DIRS, OPPOSITE
 from .families import family
 from .material import Material, resolve
 from .noise import hash01
+from .physics import holds, passable
 from .shapes import line_cells
 
 _LEFT = {"north": "west", "west": "south", "south": "east", "east": "north"}
 LAMPS = ("lantern", "hanging", "double", "stone")
+DYES = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+SIGN_WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar", "bamboo", "crimson", "warped")
 LOADS = ("hay", "barrels", "pumpkins", "logs", "flowers", "empty")
 CROPS = ("wheat", "carrots", "potatoes", "beetroots")
 
@@ -32,6 +35,25 @@ def _face(facing: str):
 
 def _air(b: Build, x, y, z) -> bool:
     return b.get(x, y, z) == "minecraft:air"
+
+
+def sign(b: Build, x: int, y: int, z: int, facing: str = "south", lines=("",), wood: str = "oak", colour: str = "black", glow: bool = False) -> None:
+    """A sign that is read from the side `facing`, with its words: 1 to 4 lines of 15 letters. On the wall behind it if there is
+    one, else standing on the ground. colour: a dye; glow: readable from afar and in the dark (white or yellow on dark wood)."""
+    _face(facing)
+    lines = [str(t) for t in ([lines] if isinstance(lines, str) else lines)]
+    _check(wood, SIGN_WOODS, "wood for a sign")
+    _check(colour, DYES, "dye")
+    if not 1 <= len(lines) <= 4 or max(map(len, lines)) > 15:
+        raise ValueError("a sign has 1 to 4 lines of at most 15 letters")
+    top = (4 - len(lines)) // 2
+    dx, dz = DIRS[facing]
+    hung = holds(b.get(x - dx, y, z - dz), facing)
+    if not hung and passable(b.get(x, y - 1, z)):
+        raise ValueError(f"nothing holds a sign at {(x, y, z)}: no wall behind it, no ground under it")
+    where = f"wall_sign[facing={facing}" if hung else f"sign[rotation={dict(south=0, west=4, north=8, east=12)[facing]}"
+    b.set(x, y, z, f"{wood}_{where},waterlogged=false]")
+    b.texts[(x, y, z)] = Words((*[""] * top, *lines, *[""] * (4 - top - len(lines))), colour, glow)
 
 
 def well(b: Build, x: int, y: int, z: int, wood: str = "spruce", stone="cobblestone", seed: int = 0) -> int:

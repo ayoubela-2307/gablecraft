@@ -1,10 +1,17 @@
 """The Build: a sparse grid of block states."""
-from typing import Dict, Iterator, List, Tuple
+from typing import Dict, Iterator, List, NamedTuple, Tuple
 
 from .blockstate import AIR, normalize
 from .material import resolve
 
 Pos = Tuple[int, int, int]
+
+
+class Words(NamedTuple):
+    """What a sign says: four lines, a dye colour, glowing or not."""
+    lines: Tuple[str, str, str, str]
+    colour: str = "black"
+    glow: bool = False
 
 
 class Build:
@@ -13,6 +20,7 @@ class Build:
         self.author = author
         self.blocks: Dict[Pos, str] = {}
         self.machines: List[Dict[Pos, str]] = []      # see machines.py
+        self.texts: Dict[Pos, "Words"] = {}           # what signs say, see props.sign
 
     # --- editing ---------------------------------------------------------
     def set(self, x: int, y: int, z: int, state) -> None:
@@ -55,11 +63,13 @@ class Build:
         for (x, y, z), s in other.blocks.items():
             self.blocks[(x + dx, y + dy, z + dz)] = s
         self.machines += [{(x + dx, y + dy, z + dz): s for (x, y, z), s in m.items()} for m in getattr(other, "machines", ())]
+        self.texts.update({(x + dx, y + dy, z + dz): t for (x, y, z), t in other.texts.items()})
 
     def copy(self) -> "Build":
         b = Build(self.name, self.author)
         b.blocks = dict(self.blocks)
         b.machines = [dict(m) for m in getattr(self, "machines", ())]
+        b.texts = dict(self.texts)
         return b
 
     # --- transforms --------------------------------------------------------
@@ -81,6 +91,8 @@ class Build:
             elif q == 3:
                 dz += w - 1
             out.blocks[(x0 + dx, y, z0 + dz)] = rotate_state(s, q)
+            if (x, y, z) in self.texts:
+                out.texts[(x0 + dx, y, z0 + dz)] = self.texts[x, y, z]
         return out
 
     def mirrored(self, axis: str) -> "Build":
@@ -94,6 +106,8 @@ class Build:
             else:
                 pos = (x, y, z0 + (l - 1 - (z - z0)))
             out.blocks[pos] = mirror_state(s, axis)
+            if (x, y, z) in self.texts:
+                out.texts[pos] = self.texts[x, y, z]
         return out
 
     # --- inspection --------------------------------------------------------

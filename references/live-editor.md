@@ -124,7 +124,7 @@ What they write in the page reaches you through `live wait`:
   folder when `setup` knows one. The first version is kept in `backups/`; unsaved work is also
   copied there every few seconds (`<name> unsaved`), in case the computer stops.
 - A file opened from anywhere else is never overwritten: the copy goes to the shared folder.
-- A saved copy loses chest contents, sign texts and entities. `live open` and the page say so when
+- A saved copy loses chest contents, banner patterns, the words on the back of signs, and entities. `live open` and the page say so when
   the file has any: repeat it to the user before they save.
 
 ## Textures

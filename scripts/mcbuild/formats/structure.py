@@ -4,7 +4,7 @@ import warnings
 from ..build import Build
 from ..nbt import Int, List, TAG_COMPOUND, TAG_INT, read_nbt, write_nbt
 from ..versions import data_version
-from ._common import block_data, entry_state, grid, palette_entry, prepare
+from ._common import block_data, entry_state, grid, palette_entry, prepare, read_words
 
 STRUCTURE_BLOCK_LIMIT = 48
 MODERN_KEYS = 5023                                # 26.3: palette entries use id / properties
@@ -15,7 +15,7 @@ def save_structure(build: Build, path: str, version=None, include_air: bool = Tr
     """include_air=False turns air into structure void (keeps what is in the world)."""
     build = prepare(build, finalize)
     (w, h, l), palette, at = grid(build)
-    blocks, extra = List(TAG_COMPOUND), block_data(build)
+    blocks, extra = List(TAG_COMPOUND), block_data(build, version)
     for y in range(h):
         for z in range(l):
             for x in range(w):
@@ -53,4 +53,6 @@ def load_structure(path: str) -> Build:
         s = states[int(blk["state"])]
         if s != "minecraft:air":
             b.blocks[(x, y, z)] = s
+        if "nbt" in blk:
+            read_words(b, (x, y, z), blk["nbt"])
     return b

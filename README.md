@@ -164,6 +164,14 @@ Pointed arches, rib vaults, coloured windows with tracery, roses, flying buttres
 <sub>“A Gothic cathedral with a crypt and a stair up to the bells.” (<a href="examples/gallery/gothic_cathedral.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Lights, alarms and words
+
+Servers whose lights flash for ever, an alarm, a hidden machine that makes an unbearable noise, and signs with words on them. The redstone lines are laid by the toolkit, and a line that brings no power is refused.
+
+<p align="center"><img src="docs/gallery/data_centre_sw.png" alt="A modern white data centre with cooling towers and solar panels on its roofs, a car park and a fence"><br>
+<sub>“A big modern AI data centre, with a lever in the control room that should never be pulled.” (<a href="examples/gallery/data_centre.py">script</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
@@ -195,8 +203,8 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, eleven styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk, gothic) and eleven tested recipes (house,
-house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village, chapel).
+checklist, eleven styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk, gothic) and twelve tested recipes (house,
+house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village, chapel, server room).
 
 ## Contributing
 

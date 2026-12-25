@@ -124,6 +124,47 @@ For both:
 - **`tread`:** the default takes the blocks of the wall, and nothing shows. Another block (copper in a wall of dark brick) draws a slanted line. Paint the walls before.
 - **No lamp of copper bulb and no redstone lamp beside a lever:** each pull switches it. Hang a lantern there.
 
+## Lights that never stop, and a lever nobody should pull
+
+`signals` makes a place look at work, or loud: rows of lights that flash one after the other for ever, red lamps that beat as long as a lever is down, and a noise machine
+(clashing notes, bells, a dragon, a creeper: some 200 strikes a second with three of them). Everything was tried in the real game, on every side.
+
+```python
+from mcbuild import Build, light, machines, physics, props, signals
+
+b = Build("control room")
+b.fill(0, -8, 0, 30, 0, 24, "stone")                                      # plain rock: the circuits go in it
+b.fill(0, 1, 0, 30, 6, 24, "gray_concrete")
+b.fill(1, 1, 1, 29, 5, 23, "air")
+
+c = signals.Circuit(b)                                                    # 1. draw everything
+beat = signals.busy(c, 3, -4, 13, "east")                                 # starts by itself after the paste, never stops
+wall = signals.blinkers(c, 6, -2, 3, "east", 20, sides=(-1,))             # a wall of lights along x; lamps on its right, so to the south
+c.line(beat.end, (16, -3, 15), (16, -3, 9), (3, -3, 9), (3, -3, 3), (4, -2, 3), wall.start)
+start = c.lever(24, 1, 16, "south")                                       # 2. the lever, on its red block
+row = signals.noise(c, 18, -7, 12, "west", 3)
+c.line(start, (24, -1, 20), (28, -1, 20), (28, -5, 16), (28, -5, 12), row.start)
+c.done()                                                                  # 3. lay it: an error says where no power arrives, or which line plays a note in passing
+
+for x, y, z in wall.lamps:                                                # 4. then dress it
+    b.set(x, y, z + 1, "cyan_stained_glass")
+props.sign(b, 24, 1, 17, "south", ["DO NOT", "TOUCH"], wood="dark_oak", colour="yellow", glow=True)
+light.brighten(b)
+physics.mend(b)
+machines.keep(b)                                                          # last
+```
+
+- **Draw, then lay.** Dust takes its shape from its neighbours: put all the parts and lines in one `Circuit`, call `done()` once, dress the rest afterwards. Two circuits
+  that must not feed each other stay two cells apart, or on two layers with a full block between them.
+- **Where:** under a floor, over a ceiling, behind a wall, in rock that is full everywhere else. `busy` starts by itself because its light sensor wakes up in the dark:
+  under the open sky it stops.
+- **A line** begins beside what feeds it (`c.lever(...)`, `.end`) and stops at a `.start`. Give it a straight cell with nothing beside it every 13. It gives its power to
+  the block under it: a `redstone_lamp` beside or below that block lights up (declare it with `c.add([cell])`).
+- **Lamps behind glass:** coloured glass in front of a lamp makes a status light; leave some out (`lamp=`) and mix in `sea_lantern` for lights that stay on.
+- **Noise:** it is heard 48 blocks away through any wall. **Tell the user where the lever is**, deliver it switched off, and never put it where someone may pull it by chance.
+- **On a server,** say that `busy` keeps working as long as someone is near: two or three are nothing, fifty are a lot.
+- Whole example, with its room: the recipe [server room](recipes/server-room.md) (`references/recipes/server-room.md`).
+
 ## A circuit from a file
 
 ```python

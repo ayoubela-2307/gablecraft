@@ -76,7 +76,7 @@ def _fussy(state: str) -> bool:
     return n in TALL or n in FLOWERS or n in CROPS or n in FALLS or n in ("ladder", "lever", "redstone_wire", "repeater", "comparator", "cake", "dead_bush",
                                                                            "leaf_litter", "sugar_cane", "lily_pad", "vine", "azalea", "flowering_azalea", "nether_wart",
                                                                            "nether_portal") \
-        or n in FUNGI or n.startswith(("weeping_vines", "twisting_vines")) or n.endswith(("lantern", "torch", "_button", "tripwire_hook", "candle", "_wall_sign", "_wall_banner", "_carpet", "_pressure_plate", "rail", "_door",
+        or n in FUNGI or n.startswith(("weeping_vines", "twisting_vines")) or n.endswith(("lantern", "torch", "_button", "tripwire_hook", "candle", "_sign", "_banner", "_carpet", "_pressure_plate", "rail", "_door",
                        "_sapling", "_concrete_powder"))
 
 
@@ -112,6 +112,9 @@ def _unheld(blocks, p, s, n) -> str:
     elif n.endswith(("_wall_sign", "_wall_banner")):
         if passable(_rest(blocks, p, OPPOSITE[props.get("facing", "north")])):
             return "has nothing behind it"
+    elif n.endswith(("_sign", "_banner")) and not n.endswith("hanging_sign"):
+        if passable(below):
+            return "stands on nothing solid"
     elif n.endswith("_carpet") or n.endswith("_pressure_plate") or n.endswith("rail") or n in ("redstone_wire", "repeater", "comparator", "cake"):
         if below == AIR or n not in ("moss_carpet", "pale_moss_carpet") and not n.endswith("_carpet") and not holds(below, "up"):
             return "lies on nothing"

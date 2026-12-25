@@ -325,7 +325,7 @@ def run(args) -> None:
             print(f"note: the last session on this file ended without saving; its work is in {lost}")
         for note in live.report(mark=False)["notes"]:
             print({"entities": "note: this file holds entities (armour stands, item frames...): a saved copy loses them",
-                   "contents": "note: this file holds chest contents or sign texts: a saved copy loses them"}[note])
+                   "contents": "note: this file holds chest contents, banner patterns or words on the back of signs: a saved copy loses them"}[note])
         return None
     try:
         live = connect()
