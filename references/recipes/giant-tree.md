@@ -60,7 +60,7 @@ def build(height=44, kind="oak", seed=0, company=True):
 - **Cherry giant:** `kind="cherry"`, height 35, petals on the ground come with `nature.woods`.
 - **Autumn:** `leaves=["orange_poplar", "yellow_poplar"]` (26.3) on an oak.
 - **Dead giant:** `kind="dead"`, lightning-struck, with `nature.overgrow` on its foot.
-- **Tree house:** platforms around the trunk at 1/3 and 2/3 of the height (`shapes.cylinder`, radius of the trunk + 3), braced
+- **Tree house:** the [tree house](treehouse.md) recipe has round houses, ramps and bridges. By hand: platforms around the trunk at 1/3 and 2/3 of the height (`shapes.cylinder`, radius of the trunk + 3), braced
   by upside-down stairs, with fences, hanging lanterns, a rope bridge to a second tree.
 
 - **Over 50 blocks tall:** shape it by hand: a trunk a sixth of the height wide with furrows and crawling roots, boughs, then leaf clouds in

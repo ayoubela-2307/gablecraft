@@ -265,6 +265,19 @@ For the [gothic](styles/gothic.md) style and the [chapel](recipes/chapel.md) rec
 `gothic.spire(b, cx, cz, y, radius, height, spec='stone_bricks', rib='polished_andesite', crocket='stone_brick')` — hollow, eight sides.
 `gothic.rise_at(u, span, rise)` — the curve itself, for shapes of your own.
 
+## Giant trees to live in (`from mcbuild import grove`)
+
+For the [elven](styles/elven.md) style and the [tree house](recipes/treehouse.md) recipe, but also stilt villages, perched harbours and cliff villages: `Walks` needs no tree.
+Angles in degrees: 0 = east, 90 = south. Every height is that of the feet: a deck at 20 has its floor at 19. Order: trunks, ways, houses, crowns.
+
+`grove.trunk(b, x, y, z, height, girth, seed=0, bark=BARK, **shape)` — a bare trunk, planted at once; `y`: the first layer above the ground; `girth`: its radius. Returns the `Giant`. `shape`: `lean`, `twist`, `ridges`.
+`grove.giant(b, x, y, z, height=56, girth=4, seed=0, keep=(), ground=None, crown=0.6, spread=15, boughs=9, bark=BARK, leaves=GOLD, plant=True, **shape)` — a whole giant tree at once, which grows round the cells of `keep`.
+On a `Giant` t: `t.centre(h)` and `t.girth(h)`, h above its foot; `t.crown(start=0.6, spread=15, boughs=9, ground=None)`, `t.brackets(y, r, n=7)` under a deck, `t.limb(points, r0, r1=0.3)`, then `t.plant(b, keep=(), leaves=GOLD)`.
+`grove.Walks(trees=(), floor='spruce_planks', rim='dark_oak_planks', slabs='spruce', rail='dark_oak', lamp='lantern')` — decks, ramps and bridges, planned together; `trees`: the giants that go through the decks.
+On `Walks` w: `w.deck(cx, cz, r, y)`; `w.ramp(cx, cz, r, y0, y1, end=90, width=2, clockwise=True)` returns the cell where it starts; `w.bridge((x, z, y), (x, z, y), width=3, sag=2)` from the middle of a deck to the middle of another.
+Then `w.build(b, lamps=8)` lays them with their railings, `w.clear()` gives the cells to keep free, and `w.cells()` says what is where: `{(x, z): {height in half blocks: "deck" | "ramp" | "bridge" | "under"}}`.
+`grove.bower(b, cx, y, cz, r=5, doors=(90,), height=4, bays=None, wall='pale_oak', frame='stripped_dark_oak_log', roof='dark_prismarine', rib='waxed_oxidized_cut_copper', glass='glass', eaves=2.4, pitch=1.7, tip='lightning_rod', trunk=None, floor=None)` — a round house under a swept roof; `doors`: angles; `trunk`: the giant it goes round; `glass=None`: an open pavilion. Returns the cells to add to `keep`.
+
 ## Machines (`from mcbuild import machines`)
 
 Redstone that must still work once the build is finished. Call `keep(b)` last. How to use them: [machines.md](machines.md).

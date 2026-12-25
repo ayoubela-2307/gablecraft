@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0 (2026-12-25)
+
+- **Elven style**, with its palette, proportions and pitfalls, and a new example, `elven_city.py`: six giant trees with golden leaves, a market, a great hall, a home, four small
+  houses, a library, a hanging garden and a lookout, all reached on foot without a jump. Tried in the real game.
+- **Giant trees to live in** (`grove`): `trunk` and `giant`; `Walks`, which plans decks, winding ramps and hanging bridges together, opens the decks where a ramp comes up and puts
+  a railing at every edge; `bower`, a round house under a swept roof, on a deck or round a trunk. The leaves grow round what is built.
+- **Tree house recipe:** a round house in a giant tree, its ramp, and a bridge to a lookout in a second tree.
+
 ## 0.22.0 (2026-12-25)
 
 - **Sound and light** (`signals`): lights that flash for ever in rows of cabinets, an alarm for red lamps, a machine that makes an unbearable noise, and the lines that link them.
