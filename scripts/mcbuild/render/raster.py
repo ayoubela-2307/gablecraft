@@ -306,6 +306,7 @@ def crop(build: Build, area) -> Build:
     x0, x1, z0, z1 = min(area[0], area[2]), max(area[0], area[2]), min(area[1], area[3]), max(area[1], area[3])
     out = Build(build.name, build.author)
     out.blocks = {p: s for p, s in build.blocks.items() if x0 <= p[0] <= x1 and z0 <= p[2] <= z1}
+    out.texts = {p: t for p, t in build.texts.items() if p in out.blocks}
     return out
 
 

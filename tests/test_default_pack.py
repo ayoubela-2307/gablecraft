@@ -93,5 +93,19 @@ class DefaultPack(unittest.TestCase):
         self.assertNotEqual(self.stone(), RED)
 
 
+class Speed(unittest.TestCase):
+    def test_the_textures_are_opened_once(self):
+        """The jar of the game was read again for every kind of block: a second each, and the critique of a big build took most of its time there."""
+        from unittest import mock
+        from mcbuild import paint
+        from mcbuild.render import textures
+        opened, real = [], textures.TextureChain
+        with mock.patch.object(textures, "TextureChain", side_effect=lambda *a, **k: opened.append(a) or real(*a, **k)), mock.patch.object(paint, "_TONES", {}), \
+                mock.patch.object(paint, "_OPEN", {}):
+            for name in ("stone", "oak_planks", "bricks", "glass"):
+                paint._rgb(name, "bundled")
+        self.assertEqual(len(opened), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

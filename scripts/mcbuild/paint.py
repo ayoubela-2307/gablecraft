@@ -12,6 +12,7 @@ from .noise import hash01, value_noise3
 _SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _N6 = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 _TONES: Dict[tuple, tuple] = {}
+_OPEN: Dict[str, object] = {}                                # the textures last used: opening a whole game takes a second
 
 
 def _rgb(block: str, pack=None) -> tuple:
@@ -22,7 +23,10 @@ def _rgb(block: str, pack=None) -> tuple:
     key = (state, pack or default_pack())
     if key in _TONES:
         return _TONES[key]
-    chain = TextureChain(pack)
+    if key[1] not in _OPEN:
+        _OPEN.clear()
+        _OPEN[key[1]] = TextureChain(pack)
+    chain = _OPEN[key[1]]
     boxes = model_for(state, chain)
     rgb = None
     if boxes:

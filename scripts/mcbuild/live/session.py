@@ -464,6 +464,7 @@ def _summary(changes) -> List[list]:
 
 def _about(path: str):
     """(game version of the file, what this editor would lose: "entities", "contents")."""
+    from ..formats._common import rewritten
     from ..nbt import read_nbt
     try:
         _, root = read_nbt(path)
@@ -477,6 +478,6 @@ def _about(path: str):
     blocks = root.get("blocks")
     held = [t for r in regions for t in r.get("TileEntities") or r.get("BlockEntities") or ()]
     held += [b["nbt"] for b in blocks if "nbt" in b] if isinstance(blocks, list) else []
-    if any(str(t.get("id", t.get("Id", ""))) != "minecraft:comparator" for t in held):     # these are written again
+    if any(not rewritten(t) for t in held):
         notes.append("contents")
     return _release(root), notes

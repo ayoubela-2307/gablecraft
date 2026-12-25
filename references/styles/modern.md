@@ -51,6 +51,14 @@ def palette():
   in one colour, big rugs, a wall of books; `interiors.furnish(..., "bathroom", wood="birch", accent="light_blue", hearth=None)`.
 - Garage or carport, a straight driveway, minimal fences (glass or iron bars).
 
+## Data centres, laboratories, offices
+
+- **Long white boxes, one glass volume in the middle:** pale fins over dark walls, slits of black glass, a line of light under the edge of the roof, the name in lamps over the door.
+- **What says "it works":** lights that flash behind coloured glass (`signals.blinkers`), vents of iron trapdoors, copper pipes in two colours (warm ones leave, green ones come
+  back), fans and cooling units on the roof, towers that smoke (a campfire on hay, down a chimney), water that bubbles in glass tubes, generators and transformers behind a fence.
+- **One thing to remember:** a core of light in the glass hall, seen from the entrance and from the control room.
+- Recipe: [server room](../recipes/server-room.md). Worked example: `examples/gallery/data_centre.py`.
+
 ## Avoid
 
 - Ornament: no shutters, no stairs on flat roofs, no cobblestone.

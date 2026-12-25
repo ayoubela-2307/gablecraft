@@ -166,7 +166,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - The live 3D editor: [references/live-editor.md](references/live-editor.md)
 - Trees, woods, ground and outdoor details: [references/nature.md](references/nature.md)
 - Terraforming, changing land that is already there (hills, mountains, islands, canyons, caves, arches, cliffs, waterfalls, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
-- Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, what keeps them working): [references/machines.md](references/machines.md)
+- Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, lights that flash for ever, an alarm, a noise machine, what keeps them working): [references/machines.md](references/machines.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
 - Learning from real schematics: [references/studying-builds.md](references/studying-builds.md)
 
@@ -197,7 +197,8 @@ looking at real examples if you can ([references/studying-builds.md](references/
 [harbour](references/recipes/harbour.md) (`references/recipes/harbour.md`: quay, jetty, breakwater and boats),
 [street](references/recipes/street.md) (`references/recipes/street.md`: a town street of terraced houses with shops),
 [village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market),
-[chapel](references/recipes/chapel.md) (`references/recipes/chapel.md`: a small vaulted church with coloured windows, buttresses and a bell).
+[chapel](references/recipes/chapel.md) (`references/recipes/chapel.md`: a small vaulted church with coloured windows, buttresses and a bell),
+[server room](references/recipes/server-room.md) (`references/recipes/server-room.md`: cabinets whose lights flash, a desk, a hidden noise machine).
 Recipes shared by other users: [references/recipes/community/README.md](references/recipes/community/README.md) and the files beside it (`new community/<name> my.py`).
 `python "<skill dir>/scripts/mcbuild" new wings tavern.py` starts your script from a recipe: adapt it rather than starting
 from zero; for something with no recipe, combine the closest ones.
@@ -207,6 +208,7 @@ from zero; for something with no recipe, combine the closest ones.
 bridge), `paris_corner.py` (city block, mansard and dome, shop front, courtyard), `coaching_inn.py` (inn around a yard, coach passage, gallery),
 `airship_works.py` (steampunk: vaulted machine hall, clock tower, airship, railway, canal with a lock, crane, steamer),
 `gothic_cathedral.py` (towers with bells, nave, transept, choir with chapels, crypt, organ, attic; cloister, graveyard, square),
+`data_centre.py` (halls of servers with flashing lights, a core of light in a glass hall, control room, cooling towers, solar roof, car park),
 `nether_fortress.py` (crag in a lake of lava, basalt mountain, Nether forests; curtain walls, skull gate, keep with throne hall, bridges),
 `waterfall_manor.py` (terraformed land: mountain, waterfall, river, lake; L-shaped manor on a terrace, water mill, jetty),
 `castle_on_hill.py` (wards that follow the hill, slanted curtain walls, ravine, drawbridge, climbing road), `fishing_village.py` (quay,

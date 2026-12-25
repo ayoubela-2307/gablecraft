@@ -18,6 +18,8 @@ def _paste(b: Build, part: Build, ox: int, oy: int, oz: int, q: int = 0) -> int:
         for _ in range(q % 4):
             dx, dz = -dz, dx                     # clockwise seen from above
         b.blocks[(ox + dx, oy + y, oz + dz)] = rotate_state(s, q) if q % 4 else s
+        if (x, y, z) in part.texts:
+            b.texts[(ox + dx, oy + y, oz + dz)] = part.texts[x, y, z]
     return len(part.blocks)
 
 
