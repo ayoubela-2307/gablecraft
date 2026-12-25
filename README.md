@@ -172,6 +172,14 @@ Servers whose lights flash for ever, an alarm, a hidden machine that makes an un
 <sub>“A big modern AI data centre, with a lever in the control room that should never be pulled.” (<a href="examples/gallery/data_centre.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Cities in the trees
+
+Round houses under swept roofs, built round the trunks of giant trees, with ramps that wind up to them and hanging bridges between them. Every place is reached on foot, without a jump.
+
+<p align="center"><img src="docs/gallery/elven_city_sw.png" alt="An elven city in six giant trees with golden leaves: round houses with green roofs on decks, joined by hanging bridges, above a mossy clearing with a stream"><br>
+<sub>“An elven city in giant trees, joined by hanging bridges.” (<a href="examples/gallery/elven_city.py">script</a>, drawn with the bundled free
+textures).</sub></p>
+
 ### Your textures, your game
 
 By default, renders use the bundled Pixel Perfection Fidelity textures. In Claude Code, Claude can find your Minecraft (official
@@ -203,8 +211,8 @@ roots and boughs, woods, rocks, terrain, trails, ponds, overgrown walls), outdoo
 and checks in one call. See [references/api.md](references/api.md).
 
 The building knowledge Claude reads lives in [references/](references/): principles, a critique
-checklist, eleven styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk, gothic) and twelve tested recipes (house,
-house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village, chapel, server room).
+checklist, twelve styles (medieval, fantasy, japanese, modern, alpine, nordic, desert, frozen, nether, steampunk, gothic, elven) and thirteen tested recipes (house,
+house with wings, tower, castle, bridge, giant tree, river, harbour, town street, village, chapel, server room, tree house).
 
 ## Contributing
 

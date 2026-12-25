@@ -1,7 +1,7 @@
 # Fantasy (wizard towers, elven halls, storybook cottages)
 
 For "magical", "wizard", "elf", "fairy", "enchanted" requests, and when a vague request
-would benefit from something more dramatic than medieval.
+would benefit from something more dramatic than medieval. For houses and cities in giant trees: [elven](elven.md).
 
 ## Palette
 

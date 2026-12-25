@@ -182,7 +182,8 @@ about 100 blocks wide: more detail per part, slower and costlier.
 [frozen](references/styles/frozen.md) (`references/styles/frozen.md`),
 [nether](references/styles/nether.md) (`references/styles/nether.md`: black fortresses over lava, and how the land tools work in the Nether),
 [steampunk](references/styles/steampunk.md) (`references/styles/steampunk.md`: brick and copper works, cog wheels, clocks, airships),
-[gothic](references/styles/gothic.md) (`references/styles/gothic.md`: cathedrals, abbeys, chapels; rib vaults, rose windows, flying buttresses, spires).
+[gothic](references/styles/gothic.md) (`references/styles/gothic.md`: cathedrals, abbeys, chapels; rib vaults, rose windows, flying buttresses, spires),
+[elven](references/styles/elven.md) (`references/styles/elven.md`: cities in giant trees, round houses, hanging bridges).
 For another style, start from the closest one and change the palette and roof shapes, after
 looking at real examples if you can ([references/studying-builds.md](references/studying-builds.md)).
 
@@ -198,7 +199,8 @@ looking at real examples if you can ([references/studying-builds.md](references/
 [street](references/recipes/street.md) (`references/recipes/street.md`: a town street of terraced houses with shops),
 [village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market),
 [chapel](references/recipes/chapel.md) (`references/recipes/chapel.md`: a small vaulted church with coloured windows, buttresses and a bell),
-[server room](references/recipes/server-room.md) (`references/recipes/server-room.md`: cabinets whose lights flash, a desk, a hidden noise machine).
+[server room](references/recipes/server-room.md) (`references/recipes/server-room.md`: cabinets whose lights flash, a desk, a hidden noise machine),
+[tree house](references/recipes/treehouse.md) (`references/recipes/treehouse.md`: a round house in a giant tree, a winding ramp, a hanging bridge to a lookout).
 Recipes shared by other users: [references/recipes/community/README.md](references/recipes/community/README.md) and the files beside it (`new community/<name> my.py`).
 `python "<skill dir>/scripts/mcbuild" new wings tavern.py` starts your script from a recipe: adapt it rather than starting
 from zero; for something with no recipe, combine the closest ones.
@@ -208,6 +210,7 @@ from zero; for something with no recipe, combine the closest ones.
 bridge), `paris_corner.py` (city block, mansard and dome, shop front, courtyard), `coaching_inn.py` (inn around a yard, coach passage, gallery),
 `airship_works.py` (steampunk: vaulted machine hall, clock tower, airship, railway, canal with a lock, crane, steamer),
 `gothic_cathedral.py` (towers with bells, nave, transept, choir with chapels, crypt, organ, attic; cloister, graveyard, square),
+`elven_city.py` (six giant trees, ramps and hanging bridges, great hall, library, market and garden on decks),
 `data_centre.py` (halls of servers with flashing lights, a core of light in a glass hall, control room, cooling towers, solar roof, car park),
 `nether_fortress.py` (crag in a lake of lava, basalt mountain, Nether forests; curtain walls, skull gate, keep with throne hall, bridges),
 `waterfall_manor.py` (terraformed land: mountain, waterfall, river, lake; L-shaped manor on a terrace, water mill, jetty),
