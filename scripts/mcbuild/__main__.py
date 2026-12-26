@@ -83,9 +83,24 @@ def cmd_compare(args):
         print(f"wrote {r['image']} (blue: the picture, orange: the build, grey: both)")
 
 
+def _elsewhere(what):
+    """The functions of the toolkit whose name is, or resembles, `what`."""
+    import difflib
+    import re
+    known, here = {}, os.path.dirname(os.path.abspath(__file__))
+    for f in sorted(os.listdir(here)):
+        if f.endswith(".py") and f[0] != "_":
+            with open(os.path.join(here, f), encoding="utf-8") as text:
+                for n in re.findall(r"^def ([a-z]\w*)", text.read(), re.M):
+                    known.setdefault(n, []).append(f"{f[:-3]}.{n}")
+    names = [what] if what in known else difflib.get_close_matches(what, known, 4)
+    return [full for n in names for full in known[n]]
+
+
 def cmd_doc(args):
     import importlib
     import inspect
+    missing = []
     for name in args.names:
         module, _, what = name.partition(".")
         if not what and module in ("finish", "Material", "Build", "render", "floors", "crop", "sheet"):     # said without their module
@@ -93,15 +108,19 @@ def cmd_doc(args):
         try:
             mod = importlib.import_module("mcbuild." + module)
         except ImportError:
-            raise CliError(f"no module {module!r} in the toolkit") from None
+            missing.append(f"no module {module!r} in the toolkit" + "".join(f"; there is {n}" for n in _elsewhere(what or module)[:3]))
+            continue
         found = [what] if what else [n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__ and n[0] != "_"]
         for n in found:
             f = getattr(mod, n, None)
             if f is None:
-                raise CliError(f"no {n!r} in {module}")
+                missing.append(f"no {n!r} in {module}" + "".join(f"; there is {m}" for m in _elsewhere(n)[:3]))
+                continue
             sign = str(inspect.signature(f)) if callable(f) else ""
             text = inspect.getdoc(f) or ""
             print(f"{module}.{n}{sign}\n    " + (text if what else text.split("\n\n")[0]).replace("\n", "\n    ") + "\n")
+    if missing:
+        raise CliError("\nerror: ".join(missing))
 
 
 def cmd_new(args):

@@ -9,7 +9,7 @@
 from typing import Dict, List, NamedTuple, Optional
 
 from . import elements, roofs
-from .blockstate import AIR
+from .blockstate import AIR, normalize
 from .build import Build
 from .families import family
 from .material import resolve
@@ -157,6 +157,20 @@ def floor(b: Build, plan: Plan, y: int, spec) -> None:
         b.blocks[(x, y, z)] = fill(x, y, z)
 
 
+def loft(b: Build, plan: Plan, y: int, spec) -> set:
+    """The floor of a storey under the roof, once the roof is on and before its staircase: boards at layer y
+    over the top of the inner walls too, and knee walls where the slope leaves less than two blocks to stand.
+    Returns the (x, z) where one stands."""
+    fill, stand = resolve(spec), set()
+    for x, z in plan.inner | plan.room:
+        b.blocks[(x, y, z)] = fill(x, y, z)
+        if b.get(x, y + 1, z) == AIR and b.get(x, y + 2, z) == AIR:
+            stand.add((x, z))
+        elif b.get(x, y + 1, z) == AIR:
+            b.blocks[(x, y + 1, z)] = fill(x, y + 1, z)
+    return stand
+
+
 def base(b: Build, plan: Plan, y0: int, y1: int, spec) -> None:
     """Solid foundation under the whole plan; its top layer y1 carries the first storey."""
     fill = resolve(spec)
@@ -218,7 +232,8 @@ def roof(b: Build, wings, y: int, material, trim=None, pitch: str = "classic", o
          gable_frame=None) -> int:
     """One roof over several wings: (x0, z0, x1, z1, ridge) or (x0, z0, x1, z1, ridge, y) when a wing is
     higher or lower. Each is a `roofs.pitched`; where two meet they form a valley, and nothing of one
-    shows inside the other. Returns the highest layer."""
+    shows inside the other. Where the side of a wing is flush with the gable of another, its eaves stop
+    at that gable. Returns the highest layer."""
     parts = []
     for wing in wings:
         x0, z0, x1, z1, ridge = wing[:5]
@@ -232,11 +247,27 @@ def roof(b: Build, wings, y: int, material, trim=None, pitch: str = "classic", o
                       gable_fill=gable_fill, gable_frame=gable_frame)
         box = (min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))
         parts.append((part, under, box))
+    level = [wing[5] if len(wing) > 5 else y for wing in wings]
+    inside = {(x, z) for _, _, (a, c, e, f) in parts for x in range(a, e + 1) for z in range(c, f + 1)}
+
+    def owners(cell):
+        """The wings whose roof is seen over the walls nearest to an outside cell: only theirs hang out there."""
+        near = [(i * i + k * k, (cell[0] + i, cell[1] + k)) for i in range(-overhang, overhang + 1) for k in range(-overhang, overhang + 1)
+                if (cell[0] + i, cell[1] + k) in inside]
+        if not near:
+            return set(range(len(parts)))
+        wall = min(near)[1]
+        over = {i: under[wall] for i, (_, under, (a, c, e, f)) in enumerate(parts) if a <= wall[0] <= e and c <= wall[1] <= f and wall in under}
+        return {i for i in over if not any(level[j] == level[i] and over[j] > over[i] for j in over)}
+    hang = {c: owners(c) for part, _, _ in parts for c in {(p[0], p[2]) for p in part.blocks} - inside}
     top = y
     done: Dict[tuple, str] = {}
     for i, (part, _, _) in enumerate(parts):
         for p, s in part.blocks.items():
             if s == AIR or p in done:
+                continue
+            hung = hang.get((p[0], p[2]))
+            if hung is not None and i not in hung and any(level[j] == level[i] for j in hung):
                 continue
             hidden = False
             for j, (_, under, (a, c, e, f)) in enumerate(parts):
@@ -254,9 +285,20 @@ def roof(b: Build, wings, y: int, material, trim=None, pitch: str = "classic", o
                     low = wing[5] if len(wing) > 5 else y
                     at[(x, z)] = max(low, at.get((x, z), low))
         for (x, z), low in at.items():
-            if all((x + i, z + k) in at for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            if all((x + i, z + k) in at for i, k in AROUND):       # AROUND has the corners: a re-entrant one is closed too
                 continue
             first = next((yy for yy in range(low, low + 4) if (x, yy, z) in done), low)
             done.update({(x, yy, z): fill(x, yy, z) for yy in range(low, first)})
+    low, high = {}, {}                               # in a valley, the back of a step may face the wrong way: no sky under the next one
+    for x, yy, z in done:
+        low[(x, z)], high[(x, z)] = min(yy, low.get((x, z), yy)), max(yy, high.get((x, z), yy))
+    under_it = roofs._bands(material)[0].block
+    for (x, z), yy in low.items():
+        for side, (dx, dz) in SIDES.items():
+            n = (x - dx, z - dz)
+            if (x, z) in inside and n in inside and high.get(n) == yy - 1:
+                s = done[(n[0], yy - 1, n[1])]
+                if "[" in s and not any(t in s for t in (f"facing={side}", "type=top", "type=double", "axis=")):
+                    done[(x, yy - 1, z)] = normalize(under_it)
     b.blocks.update(done)
     return top

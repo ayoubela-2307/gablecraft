@@ -203,7 +203,7 @@ def crates(b: Build, x: int, y: int, z: int, n: int = 5, seed: int = 0) -> int:
 
 def garden_bed(b: Build, x0: int, z0: int, x1: int, z1: int, y: int, crops=CROPS, wood: str = "spruce", seed: int = 0) -> int:
     """A vegetable plot edged with logs: rows of crops of uneven age, a ditch of water in the
-    middle row. y is the layer of the soil; the plants stand on y + 1."""
+    middle row. y is the layer of the soil; the plants stand on y + 1. Decoration: a field to live from is `farm`."""
     xa, xb, za, zb = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
     if xb - xa < 3 or zb - za < 3:
         raise ValueError("a garden bed needs at least 4x4 blocks")
@@ -227,6 +227,53 @@ def garden_bed(b: Build, x0: int, z0: int, x1: int, z1: int, y: int, crops=CROPS
             if v > 0.06:                                 # a gap here and there
                 b.set(x, y + 1, z, f"{crop}[age={max(1, round(full * (0.55 + 0.45 * hash01(x, 2, z, seed))))}]")
     return len(b.blocks) - n0
+
+
+def farm(b: Build, x0: int, z0: int, x1: int, z1: int, y: int, crops=CROPS, wood: str = "spruce", gate: str = "south", seed: int = 0) -> int:
+    """A field that feeds the player: soil watered everywhere, one crop per row, nearly ripe, inside a fence with a
+    gate in the middle of the side `gate`. The box is the fence, 5 x 5 or more; y is the layer of the soil. The water is
+    under a slab with a lantern on it: nobody falls in, no monster appears. A composter stands inside the gate.
+    For a kitchen garden that is only pretty: `garden_bed`. Returns the number of plants."""
+    xa, xb, za, zb = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
+    _face(gate)
+    if min(xb - xa, zb - za) < 4:
+        raise ValueError("a farm needs at least 5x5 blocks, fence included")
+    fam = family(wood)
+
+    def wells(a, c):                                     # one for 9 cells at most: water reaches 4 blocks
+        n = -(-(c - a + 1) // 9)
+        return {a + (2 * k + 1) * (c - a + 1) // (2 * n) for k in range(n)}
+    wet = {(x, z) for x in wells(xa + 1, xb - 1) for z in wells(za + 1, zb - 1)}
+    door = {"north": ((xa + xb) // 2, za), "south": ((xa + xb) // 2, zb), "west": (xa, (za + zb) // 2), "east": (xb, (za + zb) // 2)}[gate]
+    dx, dz = DIRS[gate]
+    entry = (door[0] - dx, door[1] - dz)
+    if entry in wet:                                     # a 5 x 5 plot keeps its water in the middle
+        wet = {(x - dx, z - dz) if (x, z) == entry else (x, z) for x, z in wet}
+    bin_ = (entry[0] + dz, entry[1] + dx)
+    n = 0
+    for x in range(xa, xb + 1):
+        for z in range(za, zb + 1):
+            c = (x, z)
+            if x in (xa, xb) or z in (za, zb):
+                b.set(x, y + 1, z, f"{fam.get('fence_gate')}[facing={gate},open=false]" if c == door else fam.get("fence"))
+                if x in (xa, xb) and z in (za, zb):
+                    b.set(x, y + 2, z, "lantern[hanging=false]")
+            elif c in wet:
+                b.set(x, y, z, f"{fam.get('slab')}[type=top,waterlogged=true]")
+                b.set(x, y + 1, z, "lantern[hanging=false]")
+            elif c == entry:
+                b.set(x, y, z, "dirt_path")
+            elif c == bin_:
+                b.set(x, y, z, "dirt")
+                b.set(x, y + 1, z, "composter[level=4]")
+            else:
+                row = z - za - 1 if xb - xa >= zb - za else x - xa - 1
+                crop = crops[row % len(crops)]
+                full = 3 if crop == "beetroots" else 7
+                b.set(x, y, z, "farmland[moisture=7]")
+                b.set(x, y + 1, z, f"{crop}[age={full - (hash01(x, y, z, seed) < 0.35)}]")
+                n += 1
+    return n
 
 
 def scarecrow(b: Build, x: int, y: int, z: int, facing: str = "south") -> int:

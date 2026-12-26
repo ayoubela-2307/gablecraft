@@ -478,7 +478,7 @@ def _blind_windows(blocks, kind) -> List[Issue]:
     def open_(p):
         s = blocks.get(p)
         return s is None or not kind(s)[1] and "glass" not in s
-    blind, glass = set(), set()
+    blind, glass = {}, set()                             # pane -> the block that shuts it
     for (x, y, z), s in blocks.items():
         if "glass" not in s:
             continue
@@ -488,7 +488,7 @@ def _blind_windows(blocks, kind) -> List[Issue]:
                 continue                             # the wall runs the other way
             a, b = (x + dx, y, z + dz), (x - dx, y, z - dz)
             if full(a) and open_(b) or full(b) and open_(a):
-                blind.add((x, y, z))
+                blind[(x, y, z)] = a if full(a) else b
 
     def nb(c):
         x, y, z = c
@@ -497,8 +497,9 @@ def _blind_windows(blocks, kind) -> List[Issue]:
     def window(c):                                       # mullions one block wide part the glass of one window
         x, y, z = c
         return ((x + i, y + j, z + k) for i, j, k in _N26 + tuple((2 * i, 2 * j, 2 * k) for i, j, k in _N26 if abs(i) + abs(j) + abs(k) == 1))
-    return [Issue("blind_window", f"{len(r)} pane{'s' if len(r) > 1 else ''} at {min(r)} in front of a solid wall: cut the wall behind, or "
-                  "recess the window", min(r)) for w in _regions(glass, window) if 3 * len(blind & set(w)) >= len(w) for r in _regions(blind & set(w), nb)]
+    return [Issue("blind_window", f"{len(r)} pane{'s' if len(r) > 1 else ''} at {min(r)} in front of a solid wall ({blocks[blind[min(r)]].split('[')[0][10:]} at "
+                  f"{blind[min(r)]}): cut the wall behind, or recess the window; if a chimney, a floor or a stair is there, move the window", min(r))
+            for w in _regions(glass, window) if 3 * len(blind.keys() & set(w)) >= len(w) for r in _regions(blind.keys() & set(w), nb)]
 
 
 def _floating(blocks, min_y) -> List[Issue]:

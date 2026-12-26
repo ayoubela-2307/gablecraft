@@ -333,7 +333,7 @@ def chimney(b: Build, x, z, y0=None, y1=None, spec="bricks", cap="auto", smoke: 
     a cobblestone wall tops it. `cap`: another block on top, or None.
 
     y0=None: it comes out of the roof at (x, z), so build the roof first. y1=None: one block above
-    the highest roof within 5 blocks. A y0 on the ground gives a stack along the whole wall:
+    the highest roof within 5 blocks, not counting a tower that stands beside this roof. A y0 on the ground gives a stack along the whole wall:
     only when the user asks for one."""
     def top(i, k):
         ys = [y for (a, y, c), s in b if a == i and c == k and "leaves" not in s and "vine" not in s]
@@ -344,8 +344,9 @@ def chimney(b: Build, x, z, y0=None, y1=None, spec="bricks", cap="auto", smoke: 
         if y0 is None:
             raise ValueError(f"no roof at x={x}, z={z}: build the roof before its chimney")
     if y1 is None:
-        near = {(a, c) for a in range(x - 5, x + 6) for c in range(z - 5, z + 6)}
-        y1 = max([y for (a, y, c), s in b if (a, c) in near and "leaves" not in s and "vine" not in s] + [y0 + 1]) + 1
+        tops = {(a, c): top(a, c) for a in range(x - 5, x + 6) for c in range(z - 5, z + 6)}
+        # the steepest slope climbs 2 for 1: what is higher than that is another building
+        y1 = max([t for (a, c), t in tops.items() if t is not None and t <= y0 + 2 * max(abs(a - x), abs(c - z)) + 2] + [y0 + 1]) + 1
     b.fill(x, y0, z, x, y1, z, spec)
     if smoke:
         b.set(x, y1, z, "campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]")

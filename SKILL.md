@@ -200,7 +200,8 @@ looking at real examples if you can ([references/studying-builds.md](references/
 [village](references/recipes/village.md) (`references/recipes/village.md`: related houses on a slope, streets, a square with its market),
 [chapel](references/recipes/chapel.md) (`references/recipes/chapel.md`: a small vaulted church with coloured windows, buttresses and a bell),
 [server room](references/recipes/server-room.md) (`references/recipes/server-room.md`: cabinets whose lights flash, a desk, a hidden noise machine),
-[tree house](references/recipes/treehouse.md) (`references/recipes/treehouse.md`: a round house in a giant tree, a winding ramp, a hanging bridge to a lookout).
+[tree house](references/recipes/treehouse.md) (`references/recipes/treehouse.md`: a round house in a giant tree, a winding ramp, a hanging bridge to a lookout),
+[survival base](references/recipes/survival-base.md) (`references/recipes/survival-base.md`: a starter house in cheap blocks, labelled storage, a real field).
 Recipes shared by other users: [references/recipes/community/README.md](references/recipes/community/README.md) and the files beside it (`new community/<name> my.py`).
 `python "<skill dir>/scripts/mcbuild" new wings tavern.py` starts your script from a recipe: adapt it rather than starting
 from zero; for something with no recipe, combine the closest ones.

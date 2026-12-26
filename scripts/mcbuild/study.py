@@ -195,6 +195,9 @@ def contrast(build: Build, pack=None, area=None) -> Optional[dict]:
         walls.update(block_id(s) for s in face)
     if sum(walls.values()) < 30:
         return None
+    panels = collections.Counter({s: n for s, n in walls.items() if not s.endswith(("_log", "_stem"))})
+    if sum(panels.values()) >= max(30, 0.4 * sum(walls.values())):     # a timber frame: the eye sees what is between the posts
+        walls = panels
 
     def mean(counter):
         total, rgb = 0, [0.0, 0.0, 0.0]
