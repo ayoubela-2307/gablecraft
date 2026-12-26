@@ -30,7 +30,7 @@ def finish(build: Build, base: str, views: Sequence[str] = ("sw", "ne"), scale: 
            formats: Optional[Sequence[str]] = None, area=None) -> dict:
     """Write <base>.schem, .litematic and (if it fits a structure block) .nbt, render
     <base>_<view>.png for each view, lint, print a short summary and return
-    {"files", "copies", "images", "issues", "notes", "size", "blocks", "needs"}. A bare name ("cabin") writes to
+    {"files", "copies", "images", "issues", "notes", "size", "blocks", "needs", "needed_by", "older"}. A bare name ("cabin") writes to
     shared_folder(), with the renders in previews/, and copies the schematic into the user's game
     folder if settings know it; a path writes everything there.
     area=(x0, z0, x1, z1): one more picture, <base>_close.png, of that part alone: the building
@@ -82,10 +82,12 @@ def finish(build: Build, base: str, views: Sequence[str] = ("sw", "ne"), scale: 
         from .render import crop
         near = crop(final, area)
         images.append(render(near, f"{picture}_close.png", view=views[0], scale=auto_scale(near.bounds()[1]), pack=pack))
+    older, only = needs(final)                       # written for that version, the renamed blocks are no obstacle
     issues = lint(final, pack=pack)
     blocks = sum(1 for _ in final)
     result = {"files": files, "copies": copies, "images": images, "issues": issues, "notes": notes,
-              "size": (w, h, l), "blocks": blocks, "needs": least}
+              "size": (w, h, l), "blocks": blocks, "needs": least, "needed_by": recent,
+              "older": (older or "1.20.1", only) if newer(least, older) else None}
     _summary(final.name or os.path.basename(base), result)
     return result
 
@@ -93,7 +95,10 @@ def finish(build: Build, base: str, views: Sequence[str] = ("sw", "ne"), scale: 
 def _summary(name, r):
     w, h, l = r["size"]
     print(f"{name}: {w}x{h}x{l} (W x H x L), {r['blocks']} blocks")
-    print(f"  needs Minecraft {r['needs'] or '1.20.1'} or later")
+    print(f"  needs Minecraft {r['needs'] or '1.20.1'} or later" + (f": {', '.join(r['needed_by'][:6])}" if r["needed_by"] else ""))
+    if r["older"]:
+        v, only = r["older"]
+        print(f"    finish(..., version=\"{v}\") would write it for {v}" + (f", which {', '.join(only[:4])} needs" if only else ""))
     for f in r["files"] + r["images"]:
         print(f"  wrote {f}")
     for f in r["copies"]:

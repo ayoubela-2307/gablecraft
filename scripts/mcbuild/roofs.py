@@ -182,7 +182,7 @@ def spire(b: Build, cx, cz, y, r, spec, height=None, overhang: int = 1, flare: f
           square: bool = False) -> int:
     """Slender tower roof with a bell-cast foot: wide eaves that curve quickly into a steep
     point. height defaults to about 3.5 x the tower radius. square=True for square towers
-    (r = half the width). The layers are y .. y + height - 1, the tip sits on top."""
+    (r = half the width): it is made of full blocks, so on a tower less than 13 wide prefer `hip`. The layers are y .. y + height - 1, the tip sits on top."""
     if height is None:
         height = max(4, round(3.5 * (r + 0.5)))
     if height < 2 or r < 0:
@@ -275,6 +275,23 @@ def _slopes(b: Build, ridge, A0, A1, C0, C1, y, bands, pitch, trim, under) -> in
                     count += put(a, foot - 1, c, _stairs(trim, back, "top"))
         s += rise
     return count
+
+
+def lean_to(b: Build, x0, z0, x1, z1, y, facing: str, material: str, trim=None) -> int:
+    """A roof with one slope, half a block at each step, over exactly this rectangle: for a shed, a workshop or a porch
+    against a wall. It falls towards `facing`; y is the layer of its lowest edge. trim: another family for the
+    two sides. Returns its highest layer."""
+    if facing not in _FACE_IN:
+        raise ValueError("facing must be north, south, east or west")
+    xa, xb, za, zb = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
+    fam, edge, top = family(material), family(trim or material), y
+    for x in range(xa, xb + 1):
+        for z in range(za, zb + 1):
+            s = {"north": z - za, "south": zb - z, "west": x - xa, "east": xb - x}[facing]
+            side = x in (xa, xb) if facing in ("north", "south") else z in (za, zb)
+            b.set(x, y + s // 2, z, f"{(edge if side else fam).get('slab')}[type={'top' if s % 2 else 'bottom'}]")
+            top = max(top, y + s // 2)
+    return top
 
 
 def _bands(material):
@@ -469,7 +486,7 @@ def barrel(b: Build, x0, z0, x1, z1, y, material, ridge: str = "x", rise: Option
 
 def dormer(b: Build, x, y, z, facing: str, material: str, wall, glass: str = "glass_pane", trim=None) -> int:
     """A small gabled window, 3 wide, on a roof slope that falls towards `facing`. (x, y, z) is
-    the middle of its front wall at the lowest pane; y is raised when the slope is higher there.
+    the middle of its front wall at the lowest pane (over the outer wall of the house: the frame, in a `plans` storey); y is raised when the slope is higher there.
     It runs back until the roof swallows it, and the roof behind the window is opened."""
     if facing not in _FACE_IN:
         raise ValueError("facing must be north, south, east or west")
@@ -477,7 +494,7 @@ def dormer(b: Build, x, y, z, facing: str, material: str, wall, glass: str = "gl
     fx, fz = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[facing]
     ax, az = (1, 0) if fz else (0, 1)
     faces = ("east", "west") if ax else ("south", "north")
-    tops = {}
+    tops, given = {}, (x, y, z)
     for (bx, by, bz), s in b.blocks.items():         # an explicit "air" is no roof
         if s != AIR and ((bx, bz) not in tops or by > tops[(bx, bz)]):
             tops[(bx, bz)] = by
@@ -485,7 +502,7 @@ def dormer(b: Build, x, y, z, facing: str, material: str, wall, glass: str = "gl
     count = 0
     ahead = [tops.get((x - fx * k, z - fz * k), -10 ** 6) for k in range(1, 24)]
     if max(ahead) < y + 3:                           # it would stick out of the other side
-        raise ValueError(f"the roof does not close behind a dormer at {(x, y, z)}: put it nearer to the eaves, away from any turret "
+        raise ValueError(f"the roof does not close behind the dormer asked at {given}: put it nearer to the eaves, away from any turret "
                          "or chimney that stands over the slope there, or leave it out")
 
     def cell(side, up, back):

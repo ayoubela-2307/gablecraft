@@ -197,7 +197,7 @@ class DocsTests(unittest.TestCase):
     def test_recipes_build(self):
         from mcbuild.connect import finalize
         from mcbuild.lint import lint
-        for recipe in ("house", "tower", "castle", "bridge", "giant-tree", "river", "harbour", "street", "village", "chapel", "treehouse"):
+        for recipe in ("house", "tower", "castle", "bridge", "giant-tree", "river", "harbour", "street", "village", "chapel", "treehouse", "survival-base"):
             path = os.path.join(REFS, "recipes", recipe + ".md")
             with self.subTest(recipe=recipe):
                 with open(path, encoding="utf-8") as f:

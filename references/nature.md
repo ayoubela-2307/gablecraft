@@ -85,6 +85,32 @@ To change land that already exists (a piece of the user's world), see [terraform
 - **Old walls** (`nature.overgrow`): vines in patches from ledges, leaves at the foot, moss on sills. `amount` 0.15 on a house
   people live in, 0.35 on an old tower, 0.8 on a ruin. Call it before furnishing the ground, with a `box`.
 
+### A hill to build on
+
+`nature.crag` is steep all round, and rolling `terrain` has no level place. For a tower, a chapel or a house on a hill, give `terrain` its heights: a level top, a long
+slope on the side of the path, a short steep one behind.
+
+```python
+import math
+
+from mcbuild import Build, nature
+from mcbuild.noise import fbm2
+
+
+def hill(x, z, top=9, high=14):                    # a level top 9 blocks round, 14 high; gentle towards the south
+    d = math.hypot(x, z) or 1
+    run = 19 + 11 * z / d + 6 * fbm2(x, z, 14, seed=5)       # length of the slope: 30 to the south, 8 to the north
+    t = max(0.0, min(1.0, (d - top) / run))
+    return round(high * (1 - t * t * (3 - 2 * t)))
+
+
+b = Build("on_a_hill")
+ground = nature.terrain(b, -36, -26, 36, 46, 0, 0, heightmap=hill)
+nature.trail(b, [(4, 42), (-8, 30), (7, 20), (0, 9)], ground, 3, seed=1)       # it winds: a straight one is a ladder
+```
+
+Keep the gentle side from being a carpet: boulders where it steepens, a clump of bushes, trees low down and behind, never in front of the building.
+
 ## Signs of life
 
 `props` holds the small outdoor things. Put each **where it would be used**, within a few steps of its user:

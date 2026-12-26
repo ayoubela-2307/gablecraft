@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.24.0 (2026-12-26)
+
+Three Claudes who only had the skill built a house, a survival base and a watchtower from one sentence each. This is what they stumbled on.
+
+- **Survival base recipe:** a starter house in cheap blocks, with a labelled storage wing, furnaces, a loft and a field.
+- **New tools:** `props.farm`, a field that is watered, fenced, lit and reached by a gate; `interiors.chest_wall`, double chests with their labels; `plans.loft`, the floor and the
+  knee walls of a storey under the roof; `roofs.lean_to`, a roof with one slope for sheds and porches.
+- **`plans.roof`:** the eaves of a wing no longer run across the gable of another, no end of a verge is left in them, and there is no slit in the valleys nor hole in the inner corner.
+- **Clearer messages:** `finish` names the blocks that ask for a recent version, and says which older one would do; a window in front of a wall names the block behind it; a dormer that
+  does not fit is named by the place it was given; `doc` goes on after a wrong name, and says where the right one is.
+- The critique compares the roof with the panels of a timber-framed wall, not with its posts. Pictures of floors have no empty bands. The chimney of an annex stops above its own roof,
+  not above the tower beside it.
+
 ## 0.23.0 (2026-12-25)
 
 - **Elven style**, with its palette, proportions and pitfalls, and a new example, `elven_city.py`: six giant trees with golden leaves, a market, a great hall, a home, four small

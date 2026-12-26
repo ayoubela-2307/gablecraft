@@ -37,6 +37,13 @@ slope, so the north slope of a gable uses `facing=south`.
 - `minecraft:smooth_stone_slab[type=bottom]`
 - `minecraft:oak_slab[type=top]` — a ceiling or the underside of a floor.
 
+### `type` — chests
+
+`single`, or `left` and `right` for the two halves of a double chest, both with the same `facing`. Seen from the front, `left` is on the right: a chest that
+faces south has its `right` half to the west. `interiors.chest_wall` does it for you.
+
+- `minecraft:chest[facing=south,type=right]` with `minecraft:chest[facing=south,type=left]` one block to the east.
+
 ### `axis` — logs, wood, pillars, chains, basalt
 
 The direction the grain runs: `y` vertical (posts), `x` east–west, `z` north–south (beams).

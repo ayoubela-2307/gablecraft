@@ -373,6 +373,29 @@ def _furnish(r, room, y) -> int:
     return r.count
 
 
+def chest_wall(b: Build, x: int, y: int, z: int, facing: str, length: int, height: int = 2, labels=(), wood: str = "spruce") -> int:
+    """Storage: double chests side by side and one above the other, `length` blocks along a wall from (x, y, z)
+    towards the east or the south. They open towards `facing`; the last column of an odd length is of barrels.
+    labels: one word or a list of lines for each pair, on signs above it (the wall behind must be there).
+    Returns the number of double chests. Leave the block in front of them free."""
+    from .props import sign
+    if facing not in _TURN:
+        raise ValueError("facing must be north, south, east or west")
+    if length < 2 or height < 1:
+        raise ValueError("a chest wall is at least 2 long and 1 high")
+    dx, dz = (1, 0) if facing in ("north", "south") else (0, 1)
+    halves = ("left", "right") if facing in ("north", "east") else ("right", "left")     # the left half has the other on its clockwise side
+    for k in range(length):
+        for h in range(height):
+            alone = k == length - 1 and length % 2
+            b.set(x + dx * k, y + h, z + dz * k, f"barrel[facing={facing}]" if alone else f"chest[facing={facing},type={halves[k % 2]}]")
+    if len(labels) > length // 2:
+        raise ValueError(f"{len(labels)} labels for {length // 2} pairs of chests")
+    for i, words in enumerate(labels):
+        sign(b, x + 2 * i * dx, y + height, z + 2 * i * dz, facing, words, wood=wood)
+    return length // 2 * height
+
+
 def staircase(b: Build, x, y, z, facing: str, rise: int, wood: str = "spruce", railing: bool = True):
     """A straight flight climbing towards `facing`: first step at (x, y, z), `rise` steps, the last
     one level with the upper floor (its floor blocks are at y + rise - 1). Opens the floor above

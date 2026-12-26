@@ -326,27 +326,31 @@ def floors(build: Build, path: str, levels: Sequence[int], area=None, pack: Opti
         (w, h, l) = part.bounds()[1]
         most = max(most, int(16.5 * max((w + l) * 0.75, h * 0.9 + (w + l) * 0.4)))     # 16 pixels a block, the textures' own size
     w, _, l = parts[0].bounds()[1]
-    return sheet(parts, path, columns=min(2, len(parts)), cell=min(cell, most) if cell else int(max(240, min(1100, (w + l) * 11))), pack=pack)
+    return sheet(parts, path, columns=min(2, len(parts)), cell=min(cell, most) if cell else int(max(240, min(1100, (w + l) * 11))), pack=pack, tight=True)
 
 
 def sheet(builds: Sequence[Build], path: str, columns: int = 4, cell: int = 420, view: str = "sw",
-          pack: Optional[str] = None, cut=None, background=(232, 236, 240, 255)) -> str:
+          pack: Optional[str] = None, cut=None, background=(232, 236, 240, 255), tight: bool = False) -> str:
     """Several builds side by side in one picture, each scaled to its square: compare designs,
-    styles or variants at a glance."""
+    styles or variants at a glance. tight: no empty band above and below flat ones."""
     from .png import read_png
     if not builds:
         raise ValueError("no builds to show")
     chain = TextureChain(pack)
     rows = -(-len(builds) // columns)
-    width, height = columns * cell, rows * cell
-    out = bytearray(bytes(background) * (width * height))
-    for i, build in enumerate(builds):
+    drawn = []
+    for build in builds:
         w, h, l = build.bounds()[1]
         scale = max(1, min(16, int(cell / max((w + l) * 0.75, h * 0.9 + (w + l) * 0.4))))
         render(build, path, view=view, scale=scale, cut=cut, chain=chain)
         with open(path, "rb") as f:
-            pw, ph, px = read_png(f.read())
-        left, top = i % columns * cell + (cell - pw) // 2, i // columns * cell + (cell - ph) // 2
+            drawn.append(read_png(f.read()))
+    tall = [min(cell, max(ph for _, ph, _ in drawn[r * columns:(r + 1) * columns]) + 16) if tight else cell for r in range(rows)]
+    width, height = columns * cell, sum(tall)
+    out = bytearray(bytes(background) * (width * height))
+    for i, (pw, ph, px) in enumerate(drawn):
+        r = i // columns
+        left, top = i % columns * cell + (cell - pw) // 2, sum(tall[:r]) + (tall[r] - ph) // 2
         for y in range(max(0, -top), min(ph, height - top)):
             for x in range(max(0, -left), min(pw, width - left)):
                 j = (y * pw + x) * 4

@@ -78,7 +78,10 @@ def build(radius=4, height=18, top="cone", palette=None, seed=0, roof_rise=3):
 - **Wizard tower:** fantasy palette, `roof_rise=4`, a balcony ring (`elements.battlements_ring` with fences) half way up, glowing windows.
 - **Lighthouse:** white and red bands (alternate `Material`s every 4 layers), glass lantern room on top with a sea lantern.
 - **Ruined tower:** `top="battlements"`, then clear a jagged bite out of one side with `shapes.sphere(..., "air")` and scatter rubble.
-- **Square tower:** `b.walls` instead of `cylinder`, `battlements` instead of `battlements_ring`, a `hip` roof.
+- **Square tower:** `b.walls` instead of `cylinder`, `battlements` instead of `battlements_ring`, a `hip` roof (two, one above the other with a bell between them, for a
+  watchtower: `roofs.spire(square=True)` is a pile of full blocks at this size). Corner buttresses, a gallery on brackets under the roof, `interiors.staircase` from floor to floor.
+- **On a hill:** shape the ground first ([nature](../nature.md), "A hill to build on"), and give the tower's own ground its level top.
+- **An annex:** its chimney ends above its own roof, not above the tower.
 
 ## Common mistakes
 
