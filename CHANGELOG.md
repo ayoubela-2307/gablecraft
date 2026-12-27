@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.25.0 (2026-12-27)
+
+- **Screenshots of Minecraft into a build:** `Shoot(game=70)` knows the lens of the game, up to Quake Pro, `stand` takes the numbers of F3, `blocks` names every block of a wall by its texture, by day,
+  by night or by the light of a torch, says which ones it doubts, and `put` places them. A small wall is read in the light of the large one beside it.
+  `trial` draws several blocks in the same place, from the same camera, to tell a sign from a stair.
+  Tried on a house of a video, then compared with the real one: the walls were in the right place to the block, and what was wrong with the blocks went into the guide.
+  Images of a video work too: `game="video"` finds the view of each one, `photos.frame` cuts the black bars.
+- **Building after photos** (`photos`, `references/photos.md`): mark a few corners on several photos of the same building, and the tool finds where each was taken from and the sizes
+  nobody told it. It draws every wall straight, one square per block, reads its colours, compares the build with each photo from the same place, and says where they differ.
+- **Two versions:** `only_seen` keeps the blocks the photos show and nothing invented, `gaps` says what they do not show; the rest is filled in on request.
+- **`photos.mural`:** a drawing or a logo in blocks, on a wall or on the ground.
+- `photos.picture`: the build in perspective, from any place.
+- **Halls too big to mark block by block:** the guide says how to measure their rhythm from a few images of a video, and how to name each material by its pattern rather than its colour.
+- Photos taken with the phone upright are no longer read lying down.
+
 ## 0.24.0 (2026-12-26)
 
 Three Claudes who only had the skill built a house, a survival base and a watchtower from one sentence each. This is what they stumbled on.

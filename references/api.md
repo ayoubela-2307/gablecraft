@@ -385,6 +385,32 @@ How and when: [survival.md](survival.md).
 `likeness.outline_of_points(points, width, height)` — the inside of a polygon.
 `likeness.outline_of_build(build, view='south', above=None, area=None)` — the shadow of the build.
 
+## Building after screenshots or photos (`from mcbuild import photos`)
+
+The method is in [photos.md](photos.md). Places are corners of blocks (numbers, sizes, sums: `"d/2"`, `"eaves + 4"`), marks are shares of the photo from its top left corner.
+
+`photos.ruler(path, out, box=None, width=1000)` — the photo, or a part of it, under a ruled grid to read marks on.
+`photos.frame(path, out, box=None)` — the image of a video without the black bars of the player.
+`photos.picture(build, camera, out, width=640, pack=None, sky=(200, 215, 230))` — the build in perspective; `camera.Camera(yaw, pitch, roll, zoom, at, tall)`.
+`photos.match(rgb, n=5, kinds=(), pack=None)` — the building blocks nearest to a colour; `kinds=("planks", "log")`.
+`photos.mural(path, width, kinds=('concrete', 'wool', 'terracotta'), flat=False, pack=None)` — a drawing or a logo in blocks.
+`photos.Shoot(corners, sizes, fixed, game=None)` — several photos of one building; `game=70`: screenshots of Minecraft with this field of view, `game=True`: not known, `game="video"`: another one in each image.
+`photos.trims(wood, other, side='south')` — the usual ways to dress a band of wall, as options for `Shoot.trial`.
+`photos.game_zoom(fov, tall)` — the zoom of a `Camera` like the game's. The methods of `Shoot`:
+
+- `add(name, path, marks, hide=(), tall=None, hud=False)`: a photo and its marks; `hide`: outlines of what stands in front; `hud=True`: the hand and the bar of the game are in it.
+- `stand(name, path, xyz, yaw, pitch, hud=False)`: a screenshot whose place is known, with the numbers of F3; no mark needed.
+- `blocks(side, at, across, heights, build=None, only=(), pack=None)`: screenshots only, the wall with each block named by its texture: `print()` it, `.at(across, y)`, `.guesses(across, y)`, `.doubts()`,
+  `.put(build, doubtful=False)` places them and returns the cells left out.
+- `solve(keep=False)`: the cameras and the sizes; `report()`: in words; `misses()`, `worst()`: the marks and their errors; `check(name, out)`: the plan over the photo.
+- `snap(**sizes)`: whole blocks; `place(corner)`: where a corner is; `spot(marks, **plane)`: where something seen on two photos is, or on one with `z=9`.
+- `wall(side, at, across, heights, out, scale=24, ruler=True, build=None)`, `slope(start, along, up, out)`: a wall or a roof put straight.
+- `cells(side, at, across, heights, build=None, apart=9)`: the same in letters: `print()` it, `.at(across, y)`, `.blocks(letter, n, kinds)`.
+- `trial(name, cells, options, build=None, out=None, width=260, pack=None)`: several blocks drawn in the same place of a photo, `[(difference, option), ...]`; `out`: the picture to choose from.
+- `colour(name, spot)`, `white(name, spot, white=225)`: a colour, and the light of the hour taken out.
+- `compare(build, out=None, width=480, pack=None, apart=24)`: `score`, `notes`, `image`.
+- `seen(build)`, `only_seen(build)`, `gaps(build, area=None)`: what the photos show of it, the build with nothing else, and the share of each side in %.
+
 ## Live editor (`from mcbuild import live`)
 
 `live.connect()` — the running session (`mcbuild live open <file>` starts one). `.build`: the `Build` as it is now, to change with the toolkit; `.selection`: the cells the user selected; `.push(label)`: show your changes in the page, returns `{"seq", "count", "kept"}`; `.refresh()`: read the build again; `.select(cells)`: point at cells in the page; `.save(path=None)`; `.report(mark=True)`: selection and user changes as a dict.

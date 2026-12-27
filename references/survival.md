@@ -53,6 +53,8 @@ assert report["missing"] == []
 
 ## Built after a picture
 
+Several photos, or one taken from a corner: [photos.md](photos.md) finds the angles and the sizes. Below, the simple way for one front seen straight on.
+
 ```python
 # no-run
 from mcbuild import likeness

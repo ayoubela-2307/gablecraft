@@ -92,7 +92,8 @@ Every build comes with renders (`_sw.png`, `_ne.png`) that Claude checks before 
 - **No monsters inside:** every indoor corner is lit, attics and cellars too; the skill checks it with the game's own light rules.
 - **Nothing falls apart:** lanterns, sand, flowers and water are checked before you paste.
 - **Only the blocks you have:** give a list ("oak planks 5 stacks, cobblestone, all wool…") and the build is made with it.
-- **After a picture:** give a photo or a drawing; the outline of the build is compared with it and corrected.
+- **After screenshots or photos:** give a few screenshots of a Minecraft build from different sides, even taken from a video. Claude finds where each was taken from and the size of everything, recognises the blocks
+  by their textures, even at night, and builds first only what the pictures show; ask, and it fills in the rest. Photos of real buildings work too, and a logo becomes a wall of blocks.
 
 ### In game
 

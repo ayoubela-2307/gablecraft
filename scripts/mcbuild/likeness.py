@@ -31,9 +31,9 @@ def load_picture(path: str) -> Tuple[int, int, bytes]:
         with open(path, "rb") as f:
             return read_png(f.read())
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
         with Image.open(path) as im:
-            im = im.convert("RGBA")
+            im = ImageOps.exif_transpose(im).convert("RGBA")     # a phone writes which way it was held
             im.thumbnail((1200, 1200))
             return im.width, im.height, im.tobytes()
     except ImportError:

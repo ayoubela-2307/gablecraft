@@ -1,6 +1,6 @@
 ---
 name: gablecraft
-description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, and a live 3D editor in the browser where the user and Claude edit the same build. Use when the user asks for a Minecraft build, schematic, structure or map piece, wants a .schem, .litematic or .nbt file, or wants to open, view in 3D, edit, terraform, convert, render or improve an existing one.
+description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, and a live 3D editor in the browser where the user and Claude edit the same build. Use when the user asks for a Minecraft build, schematic, structure or map piece, wants a .schem, .litematic or .nbt file, gives screenshots, photos or a drawing to build from, or wants to open, view in 3D, edit, terraform, convert, render or improve an existing one.
 ---
 
 # Gablecraft: Minecraft builds that look good
@@ -168,6 +168,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - Terraforming, changing land that is already there (hills, mountains, islands, canyons, caves, arches, cliffs, waterfalls, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
 - Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, lights that flash for ever, an alarm, a noise machine, what keeps them working): [references/machines.md](references/machines.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
+- **Building after screenshots of Minecraft or photos** (one or several angles, each block named by its texture, first only what they show, then the holes filled on request), a logo in blocks: [references/photos.md](references/photos.md) (`references/photos.md`)
 - Learning from real schematics: [references/studying-builds.md](references/studying-builds.md)
 
 **Styles** (palette, shapes, proportions, signature details, what to avoid; each has a
@@ -256,7 +257,7 @@ Use `formats.load(path)` to open a user's existing file, change it with the tool
 - **It must hold in the game:** end each script with `light.brighten(b)` (no dark corner where monsters appear) and
   `physics.mend(b)` (nothing that drops); everything `finish` prints as `fix` is a bug. See
   [references/survival.md](references/survival.md) (`references/survival.md`): light, physics, **building with only the blocks the
-  player has** (`stock`), and **after a picture** (`likeness.compare`).
+  player has** (`stock`), and **after a picture** ([references/photos.md](references/photos.md)).
 - **The roof stands out from the walls:** 40 of lightness apart or another colour (`study.contrast`, lint `contrast`).
 - **No empty houses:** furnish every room (`interiors.furnish`), link storeys with stairs, unless the user wants a shell.
 - **Match an existing style by measuring it:** `study` on the user's schematic before building next to it.
