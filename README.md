@@ -9,6 +9,11 @@ edit it together, live.
 
 No Minecraft, mod or Python package needed to generate them: only Python 3.8+.
 
+<p align="center"><img src="docs/wizard_tower.webp" width="720" alt="A wizard's tower builds itself layer by layer, then a lever is pulled in its hall and a staircase comes out of the wall"></p>
+
+One line was all this Claude was given (in French), and it had never seen this project. The tower is furnished, and its hidden staircase works: it was tried inside the finished build, in the
+real game (Java 26.4.1), 10 times out of 10. That trial needs the sister skill [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab); the staircase itself comes with Gablecraft.
+
 ## Gallery
 
 Test requests, precise and vague, built with the skill (scripts in [examples/gallery](examples/gallery), requests in [docs/test-requests.md](docs/test-requests.md)), shown with Minecraft's
