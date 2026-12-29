@@ -88,6 +88,17 @@ class LensTests(unittest.TestCase):
         r = photos.lens(path, self.corners(1, 5, 2, 4), 4, 2, sure={"stone_bricks": (self.corners(1, 5, 0, 2), 4, 2)}, pack="bundled")
         self.assertIn("polished_andesite", r.names(3), str(r))
 
+    def test_a_floor_read_from_any_side(self):
+        """Nobody knows where north lies on a picture: a top may be turned."""
+        b, cam = Build("floor"), Camera(yaw=0, pitch=-50, zoom=0.7, at=(4, 7, 9), tall=0.5625)
+        b.fill(0, 0, 0, 7, 0, 7, "tuff_bricks")
+        w, h, px, _ = shot(b, cam, W)
+        write_png(self.out("floor.png"), w, h, video(px, w, h))
+        round_ = [cam.see(p) for p in ((2, 1, 3), (6, 1, 3), (6, 1, 6), (2, 1, 6))]
+        for corners, across, down in ((round_, 4, 3), (round_[1:] + round_[:1], 3, 4), (round_[2:] + round_[:2], 4, 3)):
+            r = photos.lens(self.out("floor.png"), corners, across, down, side="up", pack="bundled")
+            self.assertEqual(r.names(1), ["tuff_bricks"], str(r))
+
     def test_the_sheet_to_judge_by_eye(self):
         path = self.wall(("bricks",), "one.png")
         r = photos.lens(path, self.corners(1, 5, 0, 2), 4, 2, out=self.out("sheet.png"), pack="bundled")

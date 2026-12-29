@@ -409,6 +409,8 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 - `wall(side, at, across, heights, out, scale=24, ruler=True, build=None)`, `slope(start, along, up, out)`: a wall or a roof put straight.
 - `cells(side, at, across, heights, build=None, apart=9)`: the same in letters: `print()` it, `.at(across, y)`, `.blocks(letter, n, kinds)`.
 - `lens(side, at, cells, out=None, build=None, only=(), sure=None, pack=None)`: the magnifier on blocks of a wall, `cells=[(across, y), ...]`.
+- `line_up(build, width=1280, pack=None)`: corrects the cameras with the build so far; `{photo: pixels moved}`, None where they do not agree.
+- `materials(build, cells=None, only=(), trust=0.12, pack=None)`: the material of every block, stairs and slabs too; `print`, `.at(cell)`, `.guesses(cell)`, `.sure(cell)`, `.doubts()`, `.put(build)`.
 - `trial(name, cells, options, build=None, out=None, width=260, pack=None)`: several blocks drawn in the same place of a photo, `[(difference, option), ...]`; `out`: the picture to choose from.
 - `colour(name, spot)`, `white(name, spot, white=225)`: a colour, and the light of the hour taken out.
 - `compare(build, out=None, width=480, pack=None, apart=24)`: `score`, `notes`, `image`.

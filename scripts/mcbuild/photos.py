@@ -1057,6 +1057,35 @@ class Shoot:
             raise ValueError(f"{name}: {spot} is dark, rgb {tuple(round(v) for v in c)}: that is not something white, look at it on a ruler() first")
         p.gain = tuple(min(6.0, white / max(4.0, v)) for v in c)
 
+    # --- the build corrects the photos, the photos name the blocks ---
+    def line_up(self, build: Build, width: int = 1280, pack=None) -> Dict[str, Optional[float]]:
+        """Correct the cameras with the build so far: marks read by eye are some pixels off, a third of a block, too much to read a texture on a roof. Needs shapes
+        in the right place and about half of the names right. Returns {photo: pixels it moved, at `width`}; None where the photo and the build do not
+        agree: that camera stays as it was. Then `materials`; and `save` keeps the cameras."""
+        from . import skins
+        from .render.textures import TextureChain
+        chain, out = TextureChain(_textures(pack)[0]), {}
+        for p in self._ready():
+            old = p.camera
+            new = None if p.stood else skins.line_up(p, build, chain, width, self.fov is not None)
+            out[p.name] = 0.0 if p.stood else None
+            if new is not None:
+                p.camera = new
+                far = sorted(math.hypot((a[0] - b[0]) * width, (a[1] - b[1]) * width * new.tall) for c in list(build.blocks)[::max(1, len(build.blocks) // 300)]
+                             for a, b in [(old.see(c), new.see(c))] if a and b and 0 <= b[0] < 1 and 0 <= b[1] < 1)
+                out[p.name] = round(far[len(far) // 2], 1) if far else 0.0
+        return out
+
+    def materials(self, build: Build, cells=None, only: Sequence[str] = (), trust: float = 0.12, pack=None) -> "skins.Materials":
+        """The material of every block of the build that the photos show large enough, stairs and slabs too: their shape is taken from the build, their name from the
+        photos. For roofs, and to correct all the names of a first version at once: `s.line_up(b); m = s.materials(b); print(m); m.put(b)`.
+        cells: only these [(x, y, z), ...]; only: words that the names must have; trust: how far a name of the build is
+        kept when another is a little likelier, the more so as the photos confirm it elsewhere (0: never)."""
+        from . import skins
+        from .render.textures import TextureChain
+        pack, real = _textures(pack)
+        return skins.materials(self._ready(), build, TextureChain(pack), pack, cells, only, "" if real else _FREE, trust)
+
     # --- what is known, what is not ---
     def _faces(self, build: Build, width: int = 800) -> Dict[tuple, int]:
         """{(block, side): pixels} for all that the photos show of the build."""

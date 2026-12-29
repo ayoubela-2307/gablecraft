@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0 (2026-12-29)
+
+- **Roofs get their real materials:** `Shoot.materials(build)` names every block that the images show, stairs and slabs too, each by its own pattern, and `put` gives them to the build without touching a shape. On images of a real video,
+  the stairs of a house with one right name in three came out with nine in ten; on the roofs of two houses it had never seen, nine in ten and three in four.
+- **The build corrects the cameras:** `Shoot.line_up(build)` looks for small pieces of the first version on each image. Marks read by eye left the camera 3 to 15 pixels off, it is now under 2, and it says so when the image and the build do not agree.
+- `lens` reads floors from any side: nobody knows where north lies on a picture.
+
 ## 0.27.0 (2026-12-29)
 
 Three Claudes who only had the skill rebuilt the same house from three images of a video, and the result was compared with the real one. This is what they stumbled on.

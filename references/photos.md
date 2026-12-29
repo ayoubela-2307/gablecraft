@@ -47,7 +47,7 @@ b = Build("copy"); left = wall.put(b)                                        # p
   textures if they are not the usual ones.
 - By day, on a wall seen from near, nearly every full block is right. By night count on nine out of ten: pale smooth blocks at the dark end of a wall come out as terracotta, and a door as the
   wood it is made of. The blocks round it, and your eyes on the picture, settle it.
-- It knows full blocks, glass, doors and open trapdoors. **Stairs, slabs, fences, walls, plants and lanterns are yours**: read the shape on `wall` and `check`, take the material from the block next to it.
+- It knows full blocks, glass, doors and open trapdoors. **Stairs, slabs, fences, walls, plants and lanterns are yours**: read the shape on `wall` and `check`. Once stairs and slabs are placed, `line_up` and `materials` name them (below).
   Smooth and look-alike blocks (white concrete and snow, waxed copper, the inside of a log) are told apart by colour only. The bark on two sides of a log says its axis.
 - No screenshot shows what is inside a wall, nor the back of a double chest: version 1 is a shell, and that is right.
 
@@ -69,7 +69,7 @@ Often what the user has: images of a tour or a timelapse, of a build that is not
   .6 where the blocks are whole, feet of the posts 10 pixels off while the rest is right. Mark posts with posts and panels with panels (`"-1*back"`, a size of its own), or try a few depths and keep the one with whole heights.
 - **Storeys that jut out hide what is under them.** If the build seen from the camera hides a row that the image shows, the overhang starts one block higher, or is less deep.
 - Inside: one image per room is enough to furnish it in the same spirit; say that it is not measured.
-- **Names on a video are a first draft:** compared with the real build, the walls were in the right place to the block, but only two bare blocks out of three had the right name. Put each material under the magnifier (`lens`, next), then the small things with `trial`, below.
+- **Names on a video are a first draft:** compared with the real build, the walls were in the right place to the block, but only two bare blocks out of three had the right name. Put each material under the magnifier (`lens`, next), then the roofs with `materials`, then the small things with `trial`, below.
 
 ### The magnifier: what is this wall made of?
 
@@ -91,6 +91,29 @@ r.best, r.names(3), r.sure, r.question()
 - `sure={"stone_bricks": (corners, 5, 2)}` (or cells, with a Shoot): a block you know in the same light. Use it at night, by torches, with shaders. `only=("deepslate", "tuff")` between the members of a family. `side="up"` for a floor.
 - On clean places of a real video it found nine materials out of ten, where `blocks` alone, cell by cell, found three. Under 7 pixels per block it refuses: find a closer image.
 - **When `blocks` and `lens` disagree, believe `lens`:** read the wall with `blocks` to see where each material starts and ends, then name each material with `lens`.
+
+### Roofs, and all the names at once
+
+`lens` reads flat walls. A roof is stairs and slabs, and there the marks are the trouble: read by eye, they leave the camera 5 to 15 pixels off, a third of a block. That is nothing for the shape, and too much to read a pattern. So once the first version
+stands, **let it correct the cameras, then let the images name its blocks:**
+
+```python
+# no-run
+moved = s.line_up(b); print(moved)        # {"front": 6.7, "side": None}: pixels each camera moved; None: photo and build do not agree, nothing changed
+m = s.materials(b); print(m)              # how many blocks of each material, how many sure, and what the build had there
+m.at((3, 14, 0)); m.guesses((3, 14, 0)); m.doubts()
+m.put(b)                                  # gives them these materials; shapes and directions stay
+```
+
+- **When:** after the shapes are placed (walls, slopes, storeys) and `lens` has named the large walls. The build needs its blocks in the right cells, and something the image shows too: with a third of the blocks out of place, `line_up` says `None`.
+  Then correct the shape (`check`, `compare`) and call it again. `s.save("cams.json")` keeps the better cameras; `solve` would lose them.
+- **It reads each block by itself,** all images and all sides together, so a roof mixed from two dark stairs comes out mixed. It never changes a shape: stairs stay stairs. A slope that is wrong by one block gets wrong names.
+- **`print(m)` first, `put` after.** An odd name on one or two blocks is not believed: there the image shows something that the build does not have yet (a sign, a trapdoor), and the block keeps its name. `put(b, doubtful=False)` changes only what is sure.
+  Then draw the build from the place of the image and look: one block in a hundred still gets a silly name, where the shape is wrong or something hangs in front.
+- A name of the build is kept when another is only a little likelier, the more so when the images confirm it elsewhere. If the names there are only placeholders, `trust=0`. `cells=` for a part, `only=("deepslate", "blackstone")` for a family you are sure of.
+- **What it is worth,** measured on real images of a video: the stairs of a house, with one right name in three, came out right nine times in ten; on two houses nearby, with every name wrong at the start, the stairs and slabs of the roofs were right nine times in ten on the nearer one,
+  three in four on the farther one (12 to 16 pixels a block). What it called sure was wrong three times in a hundred. Small walls far away stay doubtful, one block in two: look at them with `lens`. `_wood` and `_log` look the same from the side, waxed copper and plain copper too: you choose.
+- It takes about half a minute per image for each of the two. Run it in the background, once: a second round changes nothing, unless `line_up` said `None` for an image the first time.
 
 ### A huge interior in a video
 

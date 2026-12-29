@@ -92,6 +92,9 @@ def _ready(side: str, chain, key) -> list:
                 continue
             soft = [_level([1 + t for t in _blurred([t - 1 for t in f.fine], s)], N) for s in _SOFT]
             out.append((f, [(v, sum(map(mul, v, v)) / (N * N)) for v in soft]))
+            for _ in range(3 if side == "up" else 0):                         # nobody knows where north lies on a picture: a top may be turned
+                soft = [[v[(N - 1 - i % N) * N + i // N] for i in range(N * N)] for v in soft]
+                out.append((f, [(v, sum(map(mul, v, v)) / (N * N)) for v in soft]))
         _READY[(key, side)] = out
     return _READY[(key, side)]
 
