@@ -57,8 +57,10 @@ Often what the user has: images of a tour or a timelapse, of a build that is not
 
 - **Ask for** the best quality the player offers (1080p; at 480p, blocks seen from far or from the side get wrong names), full screen, paused where the camera hardly moves, as many angles as
   they can: the four corners, one from above, a close view of each front. The bar of the player hidden, the image never cropped: `photos.frame("shot.png", "f1.png")` cuts the black bars.
-- **`Shoot(..., game="video")`:** each image has its own field of view, for players run, fly and film with zooms. Mark at least 7 corners on each, on two sides of the building. Take four to eight good
-  images for the shape; the others serve to look at details.
+- **`Shoot(..., game="video")`:** one field of view for all the images when the marks allow it, else one for each, for players run, fly and film with zooms. Mark at least 7 corners on each, **never all on one wall**: a front alone
+  fits several views from several places with "0.1% off", and only the sides come out wrong. `report()` names such images: add the foot of a side wall, a wing, the ridge. Images of one scene with 79, 92 and 99 degrees are a bad sign.
+  Take four to eight good images for the shape; the others serve to look at details.
+- A scrollbar or a thin border of the player: leave the image whole when it is already 16:9 (2560x1440, 1920x1080), and put `hide=` on it. Cutting one side moves the middle.
 - `hide=` for captions, the face of the person filming, players and the like; `hud=True` when the hand shows.
 - **Shaders, or textures that are not the game's:** the shape is as good, the names are not. A wall of small letters with many blocks says so. Then use `pack=` if the user has the same textures, or `cells`
   and your eyes, and ask what the walls are made of when it matters. A recipe, a list of materials or a caption in the video helps too.
@@ -71,7 +73,8 @@ Often what the user has: images of a tour or a timelapse, of a build that is not
 
 ### The magnifier: what is this wall made of?
 
-**Do this for every material before building with it.** The shape comes out right; wrong blocks are what the user sees at once. `lens` lays a few blocks of one material over each other,
+**Do this for every material before building with it,** as soon as the cameras are solved, and write the names at the top of your script. The picture tools compare with the textures of the game, found in the user's launcher
+by themselves (the user's own pack if they chose one). When an answer begins with "read with the free textures", the names are worth nothing: ask for the client `.jar`, or go by your eyes and say so. The shape comes out right; wrong blocks are what the user sees at once. `lens` lays a few blocks of one material over each other,
 makes every texture of the game as soft and as grey as the picture, and compares the patterns:
 
 ```python
@@ -167,6 +170,7 @@ seen = s.only_seen(house); print(s.gaps(house))                  # 8. version 1,
    hides. Any size may be unknown (an overhang `"-1*o"`, the length of a wing `"w + out"`): the tool finds it, if two photos or two walls show it.
 3. **On a photo, the scale is your choice, and it decides the build** (on a screenshot, count the blocks of one wall: that is `fixed`). `fixed` is the longest wall: an error of a hair on a small size is an error of a block on a long one. One block for 1 m gives walls too low for doors and windows; about 1.3 blocks for a metre (a storey of 4
    blocks with its floor) looks right and leaves room to furnish. Take the count that makes one window, one pillar, one shutter a whole number of blocks.
+   Solving takes 10 seconds to a minute: `if not s.load("cams.json"): s.solve(); s.snap(); s.save("cams.json")` keeps the cameras for your next scripts, until a mark changes.
 4. **`report`**: under 1% off is good, above 2% read the marks it names again. Then `check` with your own eyes.
 5. **Each plane at its own depth.** What sticks out (a frame, a balcony, a wing) is not on the plane of the wall and looks shifted on it: straighten it again at its own `at`.
    `s.slope(...)` does the same for a slope of the roof; `s.spot({"front": (u, v), "back": (u, v)})` finds a chimney or a dormer seen on two photos, `s.spot({"front": (u, v)}, z=9)` something on a known wall.
@@ -174,10 +178,11 @@ seen = s.only_seen(house); print(s.gaps(house))                  # 8. version 1,
    gives the colour, you give the matter: roof tiles are not concrete because the red is right. Prefer the palette of real building blocks, and paint large walls as usual (`paint.weather`).
 7. **`compare`** puts photo, build and differences (red) side by side, from the same place. Notes name the side and the blocks: "the photo shows the sky: the build is too big here", "the photo
    something like black_wool" (a window?). A whole edge in red is a size or a pitch to change, not a detail: try the pitches of `plans.roof` and keep the best score. What the photo has and the build lacks is not in the score:
-   look for it in the picture. Grass, hedges and cars count as differences: `hide` them.
+   look for it in the picture. **The score speaks of the shape, never of the names:** birch instead of oak still gives 98. Materials are checked with `lens`, details in close-up (`photos.picture` or `shot` with `box=`). Grass, hedges and cars count as differences: `hide` them.
 8. **Never tell the user that a hidden side is right.** `gaps` gives the share of each side that the photos show; below 60 say so.
 
-Save version 1 as a `.litematic` like any build, named "... (seen)". `finish` will complain about its holes and floating pieces: that is what it is.
+Save version 1 as a `.litematic` like any build, named "... (seen)". `finish` will complain about its holes, its dark corners and floating pieces: that is what it is, no `light.brighten` nor added lamp in this version. `only_seen` keeps the hidden blocks
+that seen ones hang on or stand on.
 
 ## Filling the holes, when asked
 

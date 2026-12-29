@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0 (2026-12-29)
+
+Three Claudes who only had the skill rebuilt the same house from three images of a video, and the result was compared with the real one. This is what they stumbled on.
+
+- **The picture tools look for the game's own textures.** `lens`, `blocks`, `trial` and `compare` read the client `.jar` of the launcher by themselves; `lens` and `blocks` say so when they only have the free ones, with which they answered "glowstone" for planks.
+- **One field of view for a whole video:** `game="video"` first tries the same one for all images. Marks on a single wall could put the camera ten blocks too high with "0.1% off"; `report` now names such images too.
+- **Large screenshots are read in a second instead of thirty** when Pillow is installed, in eight without it, and JPEG images keep all their pixels, up to 4096 across. `photos.ruler` is five times faster.
+- **`only_seen` keeps what holds things up:** the floor under a carpet or a door, the wall behind a ladder.
+- `Shoot.save` and `Shoot.load` keep the solved cameras from one script to the next.
+- `mcbuild doc photos.Shoot` lists what it can do, `doc photos.Shoot.wall` explains one.
+
 ## 0.26.0 (2026-12-29)
 
 - **A magnifier for materials:** `photos.lens` (or `Shoot.lens`) says which block a wall of a picture is made of. It lays a few blocks over each other, makes every texture as soft and grey as the picture,

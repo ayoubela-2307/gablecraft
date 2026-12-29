@@ -1,4 +1,5 @@
 import os
+import random
 import struct
 import tempfile
 import unittest
@@ -92,6 +93,45 @@ class PngTests(unittest.TestCase):
         w, h, px = read_png(paeth_png(5, 4, pixels))
         got = [tuple(px[i * 4:i * 4 + 3]) for i in range(20)]
         self.assertEqual(got, pixels)
+
+    def test_every_filter_against_an_encoder_of_its_own(self):
+        def pred(kind, a, b, c):
+            p = a + b - c
+            near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+            return (0, a, b, (a + b) // 2, near)[kind]
+        rnd = random.Random(4)
+        for ctype, n in ((2, 3), (6, 4), (0, 1), (4, 2)):
+            w, h = 23, 15
+            rows = [bytes(rnd.choice((0, 255, 128, rnd.randrange(256))) for _ in range(w * n)) for _ in range(h)]
+            raw, prev = bytearray(), bytes(w * n)
+            for y, row in enumerate(rows):
+                raw.append(y % 5)
+                raw += bytes(v - pred(y % 5, row[i - n] if i >= n else 0, prev[i], prev[i - n] if i >= n else 0) & 255 for i, v in enumerate(row))
+                prev = row
+            data = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b""))
+            px, want = read_png(data)[2], bytearray()
+            for row in rows:
+                for i in range(0, w * n, n):
+                    v = row[i:i + n]
+                    want += v if n == 4 else v + b"\xff" if n == 3 else v[:1] * 3 + (v[1:] or b"\xff")
+            self.assertEqual(px, want, ctype)
+
+    def test_a_large_picture_keeps_its_pixels(self):
+        from mcbuild import likeness, photos
+        rnd = random.Random(1)
+        px = bytes(rnd.randrange(256) for _ in range(40 * 30 * 4))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.png")
+            write_png(path, 40, 30, px)
+            self.assertEqual(tuple(map(bytes, (likeness.load_picture(path)[2], photos._load(path).px))), (px, px))      # with Pillow or without
+            try:
+                from PIL import Image
+            except ImportError:
+                self.skipTest("Pillow is not installed")
+            Image.new("RGB", (1920, 1080), (90, 120, 60)).save(os.path.join(d, "b.jpg"))
+            self.assertEqual(photos._load(os.path.join(d, "b.jpg")).w, 1920)
+            self.assertEqual(likeness.load_picture(os.path.join(d, "b.jpg"))[0], 1200)
 
     def test_interlaced_rejected(self):
         ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 1)

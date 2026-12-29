@@ -4,6 +4,7 @@
     print(r["score"], r["notes"])                   # 83, ["the roof is too low: ...", ...]
 
 Only outlines are compared: proportions, roof line, towers. Colours and details are for the eye."""
+import io
 import math
 import os
 import shutil
@@ -19,9 +20,9 @@ TALL = 160                                           # both outlines are brought
 Mask = List[bytearray]
 
 
-def load_picture(path: str) -> Tuple[int, int, bytes]:
+def load_picture(path: str, most: int = 1200) -> Tuple[int, int, bytes]:
     """(width, height, rgba) of a picture. PNG is read here; other formats go through Pillow if it is
-    installed, or through what the computer has."""
+    installed, or through what the computer has, no larger than `most` on their long side."""
     from .render.png import read_png
     if not os.path.isfile(path):
         raise ValueError(f"picture not found: {path}")
@@ -29,12 +30,20 @@ def load_picture(path: str) -> Tuple[int, int, bytes]:
         head = f.read(8)
     if head == b"\x89PNG\r\n\x1a\n":
         with open(path, "rb") as f:
-            return read_png(f.read())
+            data = f.read()
+        if data[24:25] == b"\x08":                                   # the same pixels, ten times sooner
+            try:
+                from PIL import Image
+                with Image.open(io.BytesIO(data)) as im:
+                    return im.width, im.height, im.convert("RGBA").tobytes()
+            except (ImportError, OSError):
+                pass
+        return read_png(data)
     try:
         from PIL import Image, ImageOps
         with Image.open(path) as im:
             im = ImageOps.exif_transpose(im).convert("RGBA")     # a phone writes which way it was held
-            im.thumbnail((1200, 1200))
+            im.thumbnail((most, most))
             return im.width, im.height, im.tobytes()
     except ImportError:
         pass
@@ -42,16 +51,16 @@ def load_picture(path: str) -> Tuple[int, int, bytes]:
         out = os.path.join(d, "picture.png")
         full = os.path.abspath(path)
         if sys.platform == "darwin" and shutil.which("sips"):
-            command = ["sips", "-s", "format", "png", "-Z", "1200", full, "--out", out]
+            command = ["sips", "-s", "format", "png", "-Z", str(most), full, "--out", out]
         elif os.name == "nt":
-            code = ("Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile($env:GABLECRAFT_IN); $k=[Math]::Min(1,1200/[Math]::Max($i.Width,$i.Height));"
+            code = ("Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile($env:GABLECRAFT_IN); $k=[Math]::Min(1,[int]$env:GABLECRAFT_MOST/[Math]::Max($i.Width,$i.Height));"
                     "$b=New-Object Drawing.Bitmap $i,([int]($i.Width*$k)),([int]($i.Height*$k)); $b.Save($env:GABLECRAFT_OUT,[Drawing.Imaging.ImageFormat]::Png)")
             command = ["powershell", "-NoProfile", "-NonInteractive", "-Command", code]
         else:
             tool = next((t for t in ("magick", "convert", "ffmpeg") if shutil.which(t)), None)
-            command = None if tool is None else [tool, "-i", full, out] if tool == "ffmpeg" else [tool, full, "-resize", "1200x1200>", out]
+            command = None if tool is None else [tool, "-i", full, out] if tool == "ffmpeg" else [tool, full, "-resize", f"{most}x{most}>", out]
         if command:
-            subprocess.run(command, env=dict(os.environ, GABLECRAFT_IN=full, GABLECRAFT_OUT=out), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            subprocess.run(command, env=dict(os.environ, GABLECRAFT_IN=full, GABLECRAFT_OUT=out, GABLECRAFT_MOST=str(most)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
         if not os.path.isfile(out):
             raise ValueError(f"cannot read {os.path.basename(path)}: save it as PNG first")
         with open(out, "rb") as f:

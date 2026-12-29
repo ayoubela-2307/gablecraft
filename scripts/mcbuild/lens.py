@@ -203,11 +203,11 @@ def looks(sheet, corners, across: int, down: int) -> List[texels.Look]:
 class Lens:
     """What a material may be, the likeliest first. `best`, `names(3)`; `sure` is False when the user should be asked: `question()`."""
 
-    def __init__(self, rows: List[tuple], pile: Pile):
+    def __init__(self, rows: List[tuple], pile: Pile, note: str = ""):
         if not rows:
             raise ValueError("only: no full block has these words in its name")
         self.found = [(round(r[0], 3), r[1]) for r in rows]
-        self.rows, self.pile, self.pattern = rows, pile, rows[0][5]
+        self.rows, self.pile, self.pattern, self.note = rows, pile, rows[0][5], note
 
     @property
     def best(self) -> str:
@@ -223,7 +223,7 @@ class Lens:
     @property
     def sure(self) -> bool:
         """The pattern fits, no other block is near, and there was enough to read: on walls of real videos, no wrong name passed these three."""
-        return self.found[0][0] < 0.15 and self.pattern < 0.25 and self.pile.count >= 3 and len(self._close) == 1
+        return not self.note and self.found[0][0] < 0.15 and self.pattern < 0.25 and self.pile.count >= 3 and len(self._close) == 1
 
     def question(self) -> str:
         """What to ask the user when two blocks are too close."""
@@ -231,7 +231,7 @@ class Lens:
 
     def __str__(self) -> str:
         said = "sure" if self.sure else "not sure, look at the sheet or ask: " + self.question()
-        return "\n".join([f"{self.pile.count} blocks read, {said}"] + [f"{i + 1:2d}. {d:.3f} {b}" for i, (d, b) in enumerate(self.found[:10])])
+        return "\n".join(([self.note] if self.note else []) + [f"{self.pile.count} blocks read, {said}"] + [f"{i + 1:2d}. {d:.3f} {b}" for i, (d, b) in enumerate(self.found[:10])])
 
     def sheet(self, out: str, n: int = 10, size: int = 144) -> str:
         """The picture of the material, then the n likeliest blocks: above as this picture would show them, below as the game draws them."""

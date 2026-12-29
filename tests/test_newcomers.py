@@ -109,6 +109,17 @@ class DocTests(unittest.TestCase):
         self.assertIn("land.hill", out + err)
         self.assertNotEqual(code, 0)
 
+    def test_a_class_lists_what_it_can_do(self):
+        code, out, _ = said("doc", "photos.Shoot")
+        self.assertEqual(code, 0)
+        self.assertIn(".only_seen(", out)
+        self.assertIn(".lens(", out)
+        code, out, _ = said("doc", "photos.Shoot.wall")
+        self.assertEqual(code, 0)
+        self.assertIn("photos.Shoot.wall(", out)
+        self.assertIn("build: leaves out", out)
+        self.assertNotEqual(said("doc", "photos.Shoot.nope")[0], 0)
+
     def test_a_near_name(self):
         _, out, err = said("doc", "elements.stairs")
         self.assertIn("interiors.staircase", out + err)

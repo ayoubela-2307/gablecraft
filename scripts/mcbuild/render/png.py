@@ -2,43 +2,60 @@
 import os
 import struct
 import zlib
+from itertools import accumulate
 from typing import Tuple
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 
 
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    return b if pb <= pc else c
-
-
 def _unfilter(raw: bytes, height: int, stride: int, bpp: int) -> bytearray:
+    """The rows without their filters, one channel at a time: a screenshot is ten million values, so every step counts."""
     out = bytearray(height * stride)
-    prev = bytearray(stride)
-    pos = 0
+    prev = bytes(stride)
+    low, high = int.from_bytes(b"\x7f" * stride, "little"), int.from_bytes(b"\x80" * stride, "little")
     for y in range(height):
-        ftype = raw[pos]
-        line = bytearray(raw[pos + 1:pos + 1 + stride])
-        pos += 1 + stride
+        pos = y * (stride + 1)
+        ftype, line = raw[pos], raw[pos + 1:pos + 1 + stride]
         if ftype == 1:
-            for i in range(bpp, stride):
-                line[i] = (line[i] + line[i - bpp]) & 0xFF
-        elif ftype == 2:
-            for i in range(stride):
-                line[i] = (line[i] + prev[i]) & 0xFF
+            row = bytearray(stride)
+            for k in range(min(bpp, stride)):
+                row[k::bpp] = bytes([v & 255 for v in accumulate(line[k::bpp])])
+            line = row
+        elif ftype == 2:                                  # the whole row in one addition, no carry from a byte to the next
+            m, n = int.from_bytes(line, "little"), int.from_bytes(prev, "little")
+            line = (((m & low) + (n & low)) ^ ((m ^ n) & high)).to_bytes(stride, "little")
         elif ftype == 3:
-            for i in range(stride):
-                left = line[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
+            row = bytearray(stride)
+            for k in range(min(bpp, stride)):
+                left, got = 0, []
+                add = got.append
+                for v, up in zip(line[k::bpp], prev[k::bpp]):
+                    left = v + (left + up >> 1) & 255
+                    add(left)
+                row[k::bpp] = bytes(got)
+            line = row
         elif ftype == 4:
-            for i in range(stride):
-                left = line[i - bpp] if i >= bpp else 0
-                upleft = prev[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + _paeth(left, prev[i], upleft)) & 0xFF
+            row = bytearray(stride)
+            for k in range(min(bpp, stride)):
+                left, corner, got = 0, 0, []
+                add = got.append
+                for v, up in zip(line[k::bpp], prev[k::bpp]):
+                    pa, pb = up - corner, left - corner
+                    pc = pa + pb
+                    if pa < 0:
+                        pa = -pa
+                    if pb < 0:
+                        pb = -pb
+                    if pc < 0:
+                        pc = -pc
+                    if pa > pb or pa > pc:
+                        left = up if pb <= pc else corner
+                    left = v + left & 255
+                    corner = up
+                    add(left)
+                row[k::bpp] = bytes(got)
+            line = row
         elif ftype != 0:
             raise ValueError(f"bad PNG filter type {ftype}")
         out[y * stride:(y + 1) * stride] = line
@@ -86,6 +103,13 @@ def read_png(data: bytes) -> Tuple[int, int, bytearray]:
     bpp = max(1, bits_pp // 8)
     pix = _unfilter(zlib.decompress(bytes(idat)), height, stride, bpp)
 
+    if ctype == 6:
+        return width, height, pix
+    if ctype == 2 and hole is None:
+        out = bytearray(b"\xff") * (width * height * 4)
+        for k in range(3):
+            out[k::4] = pix[k::3]
+        return width, height, out
     out = bytearray(width * height * 4)
     o = 0
     for y in range(height):
@@ -107,11 +131,9 @@ def read_png(data: bytes) -> Tuple[int, int, bytearray]:
             elif ctype == 4:
                 r = g = b = row[x * 2]
                 a = row[x * 2 + 1]
-            elif ctype == 2:
+            else:
                 r, g, b = row[x * 3:x * 3 + 3]
                 a = 0 if hole == (r, g, b) else 255
-            else:
-                r, g, b, a = row[x * 4:x * 4 + 4]
             out[o:o + 4] = bytes((r, g, b, a))
             o += 4
     return width, height, out

@@ -56,6 +56,24 @@ class LensTests(unittest.TestCase):
     def corners(self, x0, x1, y0, y1):
         return [CAM.see(p) for p in ((x0, y1, 1), (x1, y1, 1), (x1, y0, 1), (x0, y0, 1))]
 
+    def test_the_textures_of_the_game_or_a_warning(self):
+        """Screenshots show the game's textures: without them, the names mean little, and the answer says so."""
+        from unittest import mock
+        from mcbuild import settings
+        from mcbuild.render import textures
+        path = self.wall(("stone_bricks",))
+        with mock.patch.dict(os.environ, {"GABLECRAFT_PACK": ""}):
+            with mock.patch.object(settings, "_search", return_value={"jars": [], "schematics": []}):
+                r = photos.lens(path, self.corners(1, 7, 0, 2), 6, 2, only=("bricks",))
+                self.assertIn("client .jar", str(r))
+                self.assertFalse(r.sure)
+            with mock.patch.object(settings, "_search", return_value={"jars": [{"version": "26.4", "path": textures.DEFAULT_PACK}], "schematics": []}):
+                self.assertEqual(photos._textures(), (textures.DEFAULT_PACK, True))         # even with GABLECRAFT_GAME=none: nothing is written
+                r = photos.lens(path, self.corners(1, 7, 0, 2), 6, 2, only=("bricks",))
+                self.assertNotIn("client .jar", str(r))
+                self.assertEqual(r.names(1), ["stone_bricks"])
+        self.assertNotIn("client .jar", str(photos.lens(path, self.corners(1, 7, 0, 2), 6, 2, only=("bricks",))))
+
     def test_materials_that_look_alike_by_their_colour(self):
         blocks = ("deepslate_bricks", "tuff", "spruce_planks")
         path = self.wall(blocks)

@@ -93,8 +93,17 @@ def find_game() -> dict:
     """Minecraft on this computer: {"jars": [{"version", "path"}, ...] newest first, "schematics":
     [folders that Litematica reads]}. Knows the official launcher, Prism, MultiMC, Modrinth and
     CurseForge. The client .jar of the version played holds the official textures and models."""
-    if variable("GAME") == "none":
-        return {"jars": [], "schematics": []}
+    return {"jars": [], "schematics": []} if variable("GAME") == "none" else _search()
+
+
+def official_textures() -> Optional[str]:
+    """The newest client .jar on this computer, to compare a screenshot of the game with what the game draws. GABLECRAFT_GAME=none keeps
+    builds out of the game and does not matter here: nothing is written."""
+    jars = _search()["jars"]
+    return jars[0]["path"] if jars else None
+
+
+def _search() -> dict:
     where = _launchers()
     jars, folders = {}, []
 

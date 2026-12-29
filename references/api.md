@@ -380,7 +380,7 @@ How and when: [survival.md](survival.md).
 `stock.fit(build, stock, ground=False, pack=None)` — `(build, {"swapped", "missing"})` with the blocks of the stock.
 `stock.table(build, have=None, ground=False)` — the list as text.
 `likeness.compare(build, picture, view='south', out=None, above=None, area=None, outline=None, crop=None, mirror=False)` — `score` (0 to 100), `proportions` (picture, build), `notes`, `image`.
-`likeness.load_picture(path)` — `(width, height, rgba)`.
+`likeness.load_picture(path, most=1200)` — `(width, height, rgba)`; formats other than PNG are made no larger than `most` on their long side.
 `likeness.outline_of_picture(width, height, rgba, tolerance=26)` — what stands before a plain background.
 `likeness.outline_of_points(points, width, height)` — the inside of a polygon.
 `likeness.outline_of_build(build, view='south', above=None, area=None)` — the shadow of the build.
@@ -395,7 +395,7 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 `photos.lens(path, corners, across, down, out=None, only=(), sure=None, side='south', pack=None)` — the magnifier: which block a few blocks of one material are; `.best`, `.names(3)`, `.sure`, `.question()`, and a sheet to look at.
 `photos.match(rgb, n=5, kinds=(), pack=None)` — the building blocks nearest to a colour; `kinds=("planks", "log")`.
 `photos.mural(path, width, kinds=('concrete', 'wool', 'terracotta'), flat=False, pack=None)` — a drawing or a logo in blocks.
-`photos.Shoot(corners, sizes, fixed, game=None)` — several photos of one building; `game=70`: screenshots of Minecraft with this field of view, `game=True`: not known, `game="video"`: another one in each image.
+`photos.Shoot(corners, sizes, fixed, game=None)` — several photos of one building; `game=70`: screenshots of Minecraft with this field of view, `game=True`: not known, `game="video"`: one for all the images if the marks allow it, else one for each.
 `photos.trims(wood, other, side='south')` — the usual ways to dress a band of wall, as options for `Shoot.trial`.
 `photos.game_zoom(fov, tall)` — the zoom of a `Camera` like the game's. The methods of `Shoot`:
 
@@ -404,6 +404,7 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 - `blocks(side, at, across, heights, build=None, only=(), pack=None)`: screenshots only, the wall with each block named by its texture: `print()` it, `.at(across, y)`, `.guesses(across, y)`, `.doubts()`,
   `.put(build, doubtful=False)` places them and returns the cells left out.
 - `solve(keep=False)`: the cameras and the sizes; `report()`: in words; `misses()`, `worst()`: the marks and their errors; `check(name, out)`: the plan over the photo.
+- `save(path)`, `load(path)`: the solved cameras, for the next script; `load` is False when a mark has changed.
 - `snap(**sizes)`: whole blocks; `place(corner)`: where a corner is; `spot(marks, **plane)`: where something seen on two photos is, or on one with `z=9`.
 - `wall(side, at, across, heights, out, scale=24, ruler=True, build=None)`, `slope(start, along, up, out)`: a wall or a roof put straight.
 - `cells(side, at, across, heights, build=None, apart=9)`: the same in letters: `print()` it, `.at(across, y)`, `.blocks(letter, n, kinds)`.
@@ -411,7 +412,7 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 - `trial(name, cells, options, build=None, out=None, width=260, pack=None)`: several blocks drawn in the same place of a photo, `[(difference, option), ...]`; `out`: the picture to choose from.
 - `colour(name, spot)`, `white(name, spot, white=225)`: a colour, and the light of the hour taken out.
 - `compare(build, out=None, width=480, pack=None, apart=24)`: `score`, `notes`, `image`.
-- `seen(build)`, `only_seen(build)`, `gaps(build, area=None)`: what the photos show of it, the build with nothing else, and the share of each side in %.
+- `seen(build)`, `only_seen(build, held=True)`, `gaps(build, area=None)`: what the photos show of it, the build with nothing else (but what its blocks hang on or stand on), and the share of each side in %.
 
 ## Live editor (`from mcbuild import live`)
 

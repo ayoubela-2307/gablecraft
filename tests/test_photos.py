@@ -1,11 +1,12 @@
 """Building after photos: where each was taken from, the walls put straight, what is seen and what is not."""
+import math
 import os
 import random
 import tempfile
 import unittest
 
 import _paths  # noqa: F401
-from mcbuild import Build, photos, plans, texels
+from mcbuild import Build, photos, physics, plans, texels
 from mcbuild.camera import Camera
 from mcbuild.render.png import read_png, write_png
 from mcbuild.render.shot import shot
@@ -71,6 +72,26 @@ class SolveTests(unittest.TestCase):
             far += [abs(s.sizes[k] / v - 1) for k, v in TRUE.items()]
         self.assertLess(max(far), 0.15)
         self.assertLess(sorted(far)[len(far) // 2], 0.05)
+
+    def test_solved_cameras_are_kept_for_the_next_script(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "cams.json")
+            s, again, moved = shoot(), shoot(), shoot()
+            self.assertFalse(s.load(path))
+            s.solve()
+            s.snap()
+            s.save(path)
+            self.assertTrue(again.load(path))
+            self.assertEqual(again.sizes, s.sizes)
+            self.assertEqual(again.report(), s.report())
+            for n in s.photos:
+                self.assertEqual(again.photos[n].camera.see((3, 2, 1)), s.photos[n].camera.see((3, 2, 1)))
+            moved.photos["front"].marks["sw"] = (0.3, 0.3)          # another mark: the file is about something else
+            self.assertFalse(moved.load(path))
+            self.assertIsNone(moved.photos["front"].camera)
+            with open(path, "w") as f:
+                f.write("{")
+            self.assertFalse(again.load(path))
 
     def test_one_photo_with_known_sizes(self):
         s = shoot(names=("front",), sizes=dict(TRUE))
@@ -184,6 +205,24 @@ class GameTests(unittest.TestCase):
         self.assertEqual({k: s.snap()[k] for k in TRUE}, TRUE)
         self.assertIn("field of view", s.report())
         self.assertRaises(ValueError, photos.Shoot, CORNERS, {"w": 15}, "w", "film")
+
+    def test_a_video_filmed_with_one_view_keeps_it(self):
+        """Marks on one wall fit many views, each from another place: the view that all images share decides, and the report says which image is weak."""
+        noise = random.Random(5)
+        door = {"door a": (6, 3, "d"), "door b": (9, 3, "d")}
+        s = photos.Shoot({**CORNERS, **door}, sizes={"w": 15, "d": 11, "eaves": 7, "ridge": 13}, fixed="w", game="video")
+        for n in GAME:
+            marks = {c: tuple(v + noise.gauss(0, 0.0007) for v in m) for c, m in self.marks(s, n, 98).items()}
+            if n == "front":                          # only what is on the south wall
+                marks = {c: m for c, m in marks.items() if s.corners[c][2] == "d"}
+            s.add(n, None, marks, tall=0.5625)
+        s.solve()
+        self.assertIn("the same for all", s.report())
+        self.assertRegex(s.report(), "front: all its marks are on one wall that runs east to west")
+        self.assertNotRegex(s.report(), "(back|side): all its marks")
+        for n in GAME:
+            self.assertAlmostEqual(math.degrees(2 * math.atan(0.5625 / 2 / s.photos[n].camera.zoom)), 98, delta=2.5, msg=n)
+            self.assertLess(math.dist(s.photos[n].camera.at, GAME[n][0]), 1.5, n)
 
     def test_the_black_bars_of_a_player_are_cut(self):
         w, h, px = 120, 90, bytearray()
@@ -470,6 +509,21 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(gaps["north"], 0)
         self.assertGreater(gaps["south"], 90)
         self.assertGreater(self.s.gaps(full)["north"], 70)
+
+    def test_what_holds_a_seen_block_comes_with_it(self):
+        """A carpet hides the floor it lies on: without that floor the game drops the carpet."""
+        full = Build("house")
+        full.blocks.update(self.house.blocks)
+        full.fill(2, -2, 10, 9, -1, 14, "stone")
+        full.fill(2, 0, 10, 9, 0, 14, "red_carpet")
+        near = shoot(folder=self.dir.name, names=("front",), sizes=dict(TRUE))
+        near.solve(keep=True)
+        bare, part = near.only_seen(full, held=False), near.only_seen(full)
+        self.assertIn((6, 0, 12), part.blocks)
+        self.assertNotIn((6, -1, 12), bare.blocks)
+        self.assertIn((6, -1, 12), part.blocks)
+        self.assertNotIn((6, -2, 12), part.blocks)           # nobody sees it, nothing needs it
+        self.assertFalse([t for t in physics.troubles(part) if t.kind == "would_drop"])
 
     def test_what_hides_the_house_hides_it(self):
         s = shoot(folder=self.dir.name, names=("front",), sizes=dict(TRUE))

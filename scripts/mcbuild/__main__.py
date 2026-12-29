@@ -110,15 +110,22 @@ def cmd_doc(args):
         except ImportError:
             missing.append(f"no module {module!r} in the toolkit" + "".join(f"; there is {n}" for n in _elsewhere(what or module)[:3]))
             continue
-        found = [what] if what else [n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__ and n[0] != "_"]
+        found = [what] if what else [n for n, f in vars(mod).items() if (inspect.isfunction(f) or inspect.isclass(f)) and f.__module__ == mod.__name__ and n[0] != "_"]
         for n in found:
-            f = getattr(mod, n, None)
+            f = mod
+            for part in n.split("."):                # photos.Shoot.wall too
+                f = getattr(f, part, None)
             if f is None:
                 missing.append(f"no {n!r} in {module}" + "".join(f"; there is {m}" for m in _elsewhere(n)[:3]))
                 continue
             sign = str(inspect.signature(f)) if callable(f) else ""
             text = inspect.getdoc(f) or ""
             print(f"{module}.{n}{sign}\n    " + (text if what else text.split("\n\n")[0]).replace("\n", "\n    ") + "\n")
+            if what and inspect.isclass(f):
+                for m, g in vars(f).items():
+                    if inspect.isfunction(g) and m[0] != "_":
+                        print(f"    .{m}{inspect.signature(g)}\n        " + (inspect.getdoc(g) or "").split(". ")[0].split("\n")[0])
+                print(f"\n    More on one of them: doc {module}.{n}." + next((m for m, g in vars(f).items() if inspect.isfunction(g) and m[0] != "_"), "") + "\n")
     if missing:
         raise CliError("\nerror: ".join(missing))
 

@@ -9,9 +9,12 @@
 
 Places are corners of blocks: a house 15 wide goes from x = 0 to x = 15, its last block is x = 14; the outer face of its south
 wall is z = d. Marks are shares of the picture from its top left corner, (0, 0) to (1, 1)."""
+import hashlib
+import json
 import math
 import os
 import re
+from operator import itemgetter
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .blockstate import AIR, block_id
@@ -117,9 +120,24 @@ class _Sheet:
         return path
 
 
+def _textures(pack=None) -> Tuple[Optional[str], bool]:
+    """(textures, are they the ones to expect on a screenshot): pack, else the user's, else the game's own if it is on this computer, else the free pack."""
+    from .env import variable
+    from .render.textures import BUNDLED, default_pack
+    from .settings import official_textures
+    if pack == BUNDLED or not pack and variable("PACK") == BUNDLED:
+        return BUNDLED, True
+    pack = pack or default_pack() or official_textures()
+    return pack or BUNDLED, bool(pack)
+
+
+_FREE = ("read with the free textures of the skill, for Minecraft is not on this computer: the names are worth little. Ask the user for the client .jar of "
+         "their launcher (or their resource pack) and give it as pack=")
+
+
 def _load(path: str) -> _Sheet:
     from .likeness import load_picture
-    w, h, px = load_picture(path)
+    w, h, px = load_picture(path, 4096)              # a video or a phone: every pixel counts for the names
     return _Sheet(w, h, px)
 
 
@@ -129,16 +147,19 @@ def _resized(sheet: _Sheet, box, width: int) -> _Sheet:
     height = max(1, round(width * (y1 - y0) / (x1 - x0)))
     step = (x1 - x0) / width
     n = max(1, min(4, round(step)))
-    out, px, w = _Sheet(width, height), sheet.px, sheet.w
-    xs = [[min(w - 1, max(0, int(x0 + (x + (i + 0.5) / n) * step))) * 4 for i in range(n)] for x in range(width)]
+    out, w = _Sheet(width, height), sheet.w
+    xs = [min(w - 1, max(0, int(x0 + (x + (i + 0.5) / n) * step))) for i in range(n) for x in range(width)]
+    take = itemgetter(*xs, 0)                        # the 0: a tuple even for one pixel; whole rows at once, a photo has too many pixels to go one by one
     for y in range(height):
         rows = [min(sheet.h - 1, max(0, int(y0 + (y + (i + 0.5) / n) * step))) * w * 4 for i in range(n)]
-        o = y * width * 4
-        for x in range(width):
-            spots = [r + c for r in rows for c in xs[x]]
-            for j in range(3):
-                out.px[o + j] = sum(px[s + j] for s in spots) // len(spots)
-            o += 4
+        for j in range(3):
+            got = [take(sheet.px[r + j:r + 4 * w:4]) for r in rows]
+            if n == 1:
+                line = bytes(got[0][:-1])
+            else:
+                parts = [g[i * width:(i + 1) * width] for g in got for i in range(n)]
+                line = bytes([t // (n * n) for t in map(sum, zip(*parts))])
+            out.px[y * width * 4 + j:(y + 1) * width * 4:4] = line
     return out
 
 
@@ -202,11 +223,12 @@ def lens(path: str, corners, across: int, down: int, out: Optional[str] = None, 
     sure: {block: (corners, across, down)}, a block you know in the same light (torches, night, shaders). only: words the names must contain. side="up" for a floor.
     pack: the textures of the video, when they are not the game's."""
     from . import lens as _lens
-    from .render.textures import TextureChain, default_pack
+    from .render.textures import TextureChain
+    pack, real = _textures(pack)
     sheet = _load(path)
     pile = _lens.Pile(_lens.looks(sheet, corners, across, down))
     known = [(_lens.Pile(_lens.looks(sheet, *where)), block) for block, where in (sure or {}).items()]
-    r = _lens.Lens(_lens.rank(pile, side, TextureChain(pack), pack or default_pack(), only, known), pile)
+    r = _lens.Lens(_lens.rank(pile, side, TextureChain(pack), pack, only, known), pile, "" if real else _FREE)
     if out:
         r.sheet(out)
     return r
@@ -256,8 +278,7 @@ _WALLS: Dict[object, Dict[str, tuple]] = {}
 def _wall_blocks(pack=None) -> Dict[str, tuple]:
     """The full blocks one builds walls and roofs with, and their colours."""
     from .paint import _rgb
-    from .render.textures import default_pack
-    key = pack or default_pack()
+    key = pack = _textures(pack)[0]
     if key not in _WALLS:
         found = {}
         for n in _BUILDING:
@@ -388,7 +409,8 @@ class Cells:
 class Named:
     """A wall whose blocks are named: print() shows it like a plan, with one letter per block, and the doubtful cells in small letters."""
 
-    def __init__(self, found: Dict[Tuple[int, int], List[Tuple[float, str]]], columns: Sequence[int], rows: Sequence[int], side: str = "south", at: float = 1):
+    def __init__(self, found: Dict[Tuple[int, int], List[Tuple[float, str]]], columns: Sequence[int], rows: Sequence[int], side: str = "south", at: float = 1, note: str = ""):
+        self.note = note
         self.side, self.plane = side, round(at)
         self.found, self.columns, self.rows = {c: v for c, v in found.items() if v}, list(columns), list(rows)
 
@@ -429,7 +451,7 @@ class Named:
         for v in self.found.values():
             count[v[0][1]] = count.get(v[0][1], 0) + 1
         letters = {b: "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[min(i, 25)] for i, b in enumerate(sorted(count, key=lambda b: -count[b]))}
-        out = ["    " + "".join(str(abs(c) % 10) for c in self.columns)]
+        out = ([self.note] if self.note else []) + ["    " + "".join(str(abs(c) % 10) for c in self.columns)]
         for y in reversed(self.rows):
             out.append(f"{y:3d} " + "".join("." if (c, y) not in self.found else letters[self.at(c, y)].lower() if self._doubtful((c, y)) else letters[self.at(c, y)] for c in self.columns))
         return "\n".join(out + [f"{k}: {b}, {count[b]}" for b, k in letters.items()])
@@ -488,6 +510,7 @@ class Shoot:
         if isinstance(game, str) and game != "video":
             raise ValueError('game is a field of view in degrees, True (find it) or "video" (another one in each image)')
         self._lights: Dict[Tuple[str, str], tuple] = {}
+        self.zoom: Optional[float] = None            # the lens that the images of a video share
         self.game, self.fov = game, None if game in (None, "video") or game is True else float(game)
         if self.corners and not self.fixed or any(f not in self.sizes for f in self.fixed):
             raise ValueError("fixed: the name of a size you choose, it sets the scale")
@@ -529,7 +552,7 @@ class Shoot:
 
     def _lens(self) -> tuple:
         if self.game == "video":
-            return VIDEO
+            return VIDEO if self.zoom is None else in_game(self.zoom)
         return HAND_HELD if self.fov is None else in_game(game_zoom(self.fov, next(iter(self.photos.values())).tall))
 
     def solve(self, keep: bool = False) -> Dict[str, float]:
@@ -555,11 +578,40 @@ class Shoot:
                     tries.append((self._settle(shots, keep, 0), fov, self.sizes))
                     if tries[-1][0] >= best:
                         self.fov, self.sizes = old, sizes
-        self._settle(shots, keep, 2)
+        self.zoom = None
+        left = self._settle(shots, keep, 2)
+        if self.game == "video" and len(shots) > 1:
+            self._one_lens(shots, keep, left)
         for p in shots:
             errors = sorted(off(p.camera, self.place(c), m) for c, m in p.marks.items())
             p.error = errors[len(errors) // 2]
         return dict(self.sizes)
+
+    def _one_lens(self, shots: List[Photo], keep: bool, left: float) -> None:
+        """Images of a video: most have the same field of view, and marks on one wall alone fit a wrong one just as well, from a wrong place. So the same
+        view for all is kept unless the marks clearly refuse it."""
+        apart, sizes = [p.camera for p in shots], self.sizes
+        zooms = sorted(c.zoom for c in apart)
+        count, tries = sum(len(p.marks) for p in shots), []
+
+        def attempt(zoom):
+            self.zoom, self.sizes = zoom, dict(tries and min(tries, key=lambda t: t[0])[2] or sizes)
+            for p, cam in zip(shots, min(tries, key=lambda t: t[0])[3] if tries else apart):
+                p.camera = Camera(cam.yaw, cam.pitch, cam.roll, zoom, cam.at, cam.tall)
+            tries.append((self._settle(shots, keep, 0), zoom, self.sizes, [p.camera for p in shots]))
+        for zoom in sorted({round(z, 3) for z in zooms + [zooms[len(zooms) // 2]]}):
+            attempt(zoom)
+        for step in (0.05, 0.025, 0.012, 0.006):
+            middle = min(tries, key=lambda t: t[0])[1]
+            for way in (1 - step, 1 + step):
+                attempt(middle * way)
+        best, zoom, together, cams = min(tries, key=lambda t: t[0])
+        if math.sqrt(best / count) > max(0.0015, 1.5 * math.sqrt(left / count)):
+            self.zoom, self.sizes, cams = None, sizes, apart
+        else:
+            self.zoom, self.sizes = zoom, together
+        for p, cam in zip(shots, cams):
+            p.camera = cam
 
     def _settle(self, shots: List[Photo], keep: bool, care: int) -> float:
         """The best cameras and sizes with the present lens; returns what is left. care: 0 from where they are, 1 from nothing, 2 trying other directions too."""
@@ -587,6 +639,33 @@ class Shoot:
         for p, cam in zip(shots, cams):
             p.camera = cam
         return cost(cams, sizes)
+
+    def _asked(self) -> str:
+        """What the cameras depend on, to know whether those of a file still hold."""
+        return hashlib.md5(repr((sorted((k, tuple(v)) for k, v in self.corners.items()), sorted(self.fixed), self.game,
+                                 [(n, sorted(p.marks.items()), p.stood) for n, p in sorted(self.photos.items())])).encode()).hexdigest()
+
+    def save(self, path: str) -> str:
+        """Keep the cameras and the sizes for the next script: `if not s.load("cams.json"): s.solve(); s.snap(); s.save("cams.json")`."""
+        known = {"asked": self._asked(), "sizes": self.sizes, "fov": self.fov, "zoom": self.zoom,
+                 "photos": {p.name: [p.error, p.camera.yaw, p.camera.pitch, p.camera.roll, p.camera.zoom, list(p.camera.at), p.camera.tall] for p in self._ready()}}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(known, f)
+        return path
+
+    def load(self, path: str) -> bool:
+        """The cameras of `save`; False, and nothing changes, when the file is not there or when corners, marks or photos have changed since."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                known = json.load(f)
+        except (OSError, ValueError):
+            return False
+        if not isinstance(known, dict) or known.get("asked") != self._asked():
+            return False
+        self.sizes, self.fov, self.zoom = known["sizes"], known["fov"], known["zoom"]
+        for n, (error, yaw, pitch, roll, zoom, at, tall) in known["photos"].items():
+            self.photos[n].error, self.photos[n].camera = error, Camera(yaw, pitch, roll, zoom, tuple(at), tall)
+        return True
 
     def snap(self, **sizes: float) -> Dict[str, float]:
         """Whole blocks: the sizes rounded, or those you give, and the cameras set again to match. A height may end on a half block, as a ridge
@@ -631,6 +710,7 @@ class Shoot:
         return sorted(((p.name, c, off(p.camera, self.place(c), m)) for p in self._ready() for c, m in p.marks.items()), key=lambda t: -t[2])
 
     def worst(self) -> Tuple[str, str, float]:
+        """The first of `misses`."""
         return self.misses()[0]
 
     def report(self) -> str:
@@ -642,7 +722,8 @@ class Shoot:
             return "\n".join(out + [f"{p.name}: from ({', '.join(f'{v:.1f}' for v in p.camera.at)}), looking {_wind(p.camera.yaw)} (F3)" for p in self._ready()])
         out += ["sizes: " + ", ".join(f"{k} {v:.1f}" + (" (chosen)" if k in self.fixed else "") for k, v in self.sizes.items())]
         if self.game == "video":
-            out.append("field of view: " + ", ".join(f"{p.name} {math.degrees(2 * math.atan(p.camera.tall / 2 / p.camera.zoom)):.0f}" for p in self._ready() if not p.stood))
+            out.append("field of view: " + ", ".join(f"{p.name} {math.degrees(2 * math.atan(p.camera.tall / 2 / p.camera.zoom)):.0f}" for p in self._ready() if not p.stood) +
+                       (" (the same for all)" if self.zoom else ""))
         for p in self._ready():
             c = p.camera
             dx, dz = c.at[0] - mid[0], c.at[2] - mid[2]
@@ -651,6 +732,11 @@ class Shoot:
                 for s in [max(spots, key=lambda t: sum(a * b for a, b in zip(t, _AWAY[n])))])]
             out.append(f"{p.name}: taken from the {_wind(math.degrees(math.atan2(dx, -dz)))}, {math.hypot(dx, dz):.0f} blocks from the middle, at height {c.at[1]:.1f}, "
                        f"looking {_wind(c.yaw)}; shows {', '.join('the top' if s == 'up' else s for s in sides) or 'nothing'}; marks {100 * p.error:.1f}% off")
+        for p in self._ready():                      # one wall alone: another lens from another place shows it just the same
+            here = [self.place(c) for c in p.marks]
+            for k, wall in ((0, "one wall that runs north to south"), (2, "one wall that runs east to west")):
+                if here and self.fov is None and max(q[k] for q in here) - min(q[k] for q in here) < 2.5:
+                    out.append(f"{p.name}: all its marks are on {wall}, the place is a guess even with small errors: mark corners well behind or in front of it (the side of the building, a wing, the ridge)")
         if 3 * max(self.sizes[f] for f in self.fixed) < max(self.sizes.values()):
             out.append("the scale hangs on a small size, and its error spreads to all the others: choose the longest one as `fixed`")
         if not self.misses():
@@ -764,21 +850,36 @@ class Shoot:
         hits = {p.name: self._hits(p, build) for p in shots} if build is not None else {}
         W, H = round(w * scale), round(h * scale)
         pic = _Sheet(W, H, back=(0, 0, 0))
+        views = []                                   # along a row, what the camera computes for a spot grows by equal steps: ten times fewer operations
+        for p in shots:
+            c, sheet = p.camera, p.sheet
+            parts = []
+            for axis in (c.right, c.up, c.ahead):
+                parts += [sum((start[i] - c.at[i]) * axis[i] for i in range(3)), sum(u[i] * axis[i] for i in range(3)) / W, sum(v[i] * axis[i] for i in range(3)) / H]
+            views.append((p, sheet.px, sheet.w, sheet.h, c.zoom * sheet.w, c.zoom / c.tall * sheet.h, None if p.gain == (1.0, 1.0, 1.0) else p.gain, parts))
         for y in range(H):
-            b = (y + 0.5) / H
-            line = [start[i] + v[i] * b for i in range(3)]
-            for x in range(W):
-                a = (x + 0.5) / W
-                q = (line[0] + u[0] * a, line[1] + u[1] * a, line[2] + u[2] * a)
-                for p in shots:
-                    s = p.camera.see(q)
-                    if s is None or p.hidden(*s) or build is not None and not self._clear(p, hits[p.name], q, s, n):
-                        continue
-                    c = p.look(*s)
-                    if c is not None:
-                        i = (y * W + x) * 4
-                        pic.px[i:i + 3] = bytes(int(t) for t in c)
-                        break
+            left = range(W)
+            for p, px, wide, high, zw, zh, gain, (r0, ra, rb, t0, ta, tb, f0, fa, fb) in views:
+                r, t, f = r0 + rb * (y + 0.5) + ra * 0.5, t0 + tb * (y + 0.5) + ta * 0.5, f0 + fb * (y + 0.5) + fa * 0.5
+                still = []
+                for x in left:
+                    deep = f + fa * x
+                    if deep >= 1e-3:
+                        a, b = 0.5 * wide + zw * (r + ra * x) / deep, 0.5 * high - zh * (t + ta * x) / deep
+                        if 0 <= a < wide and 0 <= b < high:
+                            clear = True
+                            if p.hide or build is not None:
+                                spot = (a / wide, b / high)
+                                q = tuple(start[i] + u[i] * (x + 0.5) / W + v[i] * (y + 0.5) / H for i in range(3))
+                                clear = not p.hidden(*spot) and (build is None or self._clear(p, hits[p.name], q, spot, n))
+                            if clear:
+                                i, k = (y * W + x) * 4, (int(b) * wide + int(a)) * 4
+                                pic.px[i:i + 3] = px[k:k + 3] if gain is None else bytes(int(min(255.0, px[k + j] * gain[j])) for j in range(3))
+                                continue
+                    still.append(x)
+                left = still
+                if not left:
+                    break
         if not rule:
             return pic.save(out)
         edge = 26
@@ -895,7 +996,7 @@ class Shoot:
         """One material of a wall under the magnifier (see `photos.lens`): cells [(across, y), ...] that your eyes say are the same block, 4 to 20 of them,
         bare, away from lamps and corners. sure: {block: cells} you know on the same wall, for the colour of the light."""
         from . import lens as _lens
-        from .render.textures import TextureChain, default_pack
+        from .render.textures import TextureChain
 
         def pile(some):
             some = {tuple(c) for c in some}
@@ -906,8 +1007,8 @@ class Shoot:
             if not found:
                 raise ValueError("no photo shows these blocks closely enough")
             return _lens.Pile(list(max(found.values(), key=len).values()))       # one photo: each has its own light
-        got = pile(cells)
-        r = _lens.Lens(_lens.rank(got, side, TextureChain(pack), pack or default_pack(), only, [(pile(c), b) for b, c in (sure or {}).items()]), got)
+        got, (pack, real) = pile(cells), _textures(pack)
+        r = _lens.Lens(_lens.rank(got, side, TextureChain(pack), pack, only, [(pile(c), b) for b, c in (sure or {}).items()]), got, "" if real else _FREE)
         if out:
             r.sheet(out)
         return r
@@ -917,12 +1018,13 @@ class Shoot:
         look at yourself. only: words the names must contain. Full blocks, doors, open trapdoors and glass are known; a stair or a fence is not: it gets the block it looks like.
         A pack of textures of the player: pack=."""
         from . import texels
-        from .render.textures import TextureChain, default_pack
+        from .render.textures import TextureChain
+        pack, real = _textures(pack)
         chain, (start, u, v, w, h) = TextureChain(pack), self._plane(side, at, across, heights)
         looks = self._looks(side, start, u, v, w, h, across, heights, build)
         if not looks:
             raise ValueError("no photo shows this side closely enough")
-        known, found = texels.faces(side, chain, pack or default_pack(), only), {}
+        known, found = texels.faces(side, chain, pack, only), {}
         for name, group in looks.items():            # each photo has its own light, the same on all the walls that look the same way
             size, hint = self._lights.get((name, side), (0, None))
             light: List[tuple] = []
@@ -935,7 +1037,7 @@ class Shoot:
             columns.reverse()
         if side == "up":
             rows.reverse()
-        return Named(found, columns, rows, side, at)
+        return Named(found, columns, rows, side, at, "" if real else _FREE)
 
     def colour(self, name: str, spot: Tuple[float, float], around: float = 0.006) -> Tuple[float, float, float]:
         """The colour at a mark of a photo, for `match`."""
@@ -973,14 +1075,37 @@ class Shoot:
             out[p] = out.get(p, 0) + n
         return {p: n for p, n in out.items() if n >= least}
 
-    def only_seen(self, build: Build) -> Build:
-        """The build with nothing invented: only the blocks that a photo shows, with holes where none looks."""
+    def only_seen(self, build: Build, held: bool = True) -> Build:
+        """The build with nothing invented: only the blocks that a photo shows, with holes where none looks. held: and the blocks of your build that these hang on or
+        stand on (the wall behind a sign or a ladder, the floor under a door), without which the game would drop them."""
         known = set(self.seen(build))
         for x, y, z in list(known):                  # both halves of a door, of a bed, of a tall plant
             n = block_id(build.blocks[(x, y, z)])
             for q in ((x, y + 1, z), (x, y - 1, z)):
                 if n.endswith("_door") and block_id(build.blocks.get(q, AIR)) == n:
                     known.add(q)
+        if held:
+            from .physics import _drops, _lowest
+            solid = {p: s for p, s in build.blocks.items() if s != AIR}
+            low = _lowest(solid)
+            own = {p for cells in _drops(solid, known & set(solid), low).values() for p in cells}         # what falls in the whole build too
+            for _ in range(4):                       # a support may need one itself
+                now, more = {p: solid[p] for p in known if p in solid}, set()
+                hung = [p for p, s in now.items() if not block_id(s).endswith("leaves")]
+                for x, y, z in {p for cells in _drops(now, hung, low).values() for p in cells} - own:
+                    for d in ((0, -1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0), (0, 1, 0)):
+                        q = (x + d[0], y + d[1], z + d[2])
+                        if q not in solid or q in now:
+                            continue
+                        now[q] = solid[q]
+                        still = _drops(now, [(x, y, z)], low)
+                        del now[q]
+                        if not still:
+                            more.add(q)
+                            break
+                if not more:
+                    break
+                known |= more
         part = Build(f"{build.name} (seen)")
         part.blocks = {p: s for p, s in build.blocks.items() if p in known}
         part.texts = {p: t for p, t in getattr(build, "texts", {}).items() if p in known}
@@ -1018,7 +1143,7 @@ class Shoot:
         photo followed by each option, to judge with your own eyes: when the first two are close, they decide."""
         from .render.shot import shot
         from .render.textures import TextureChain
-        p, chain, cells = self._ready(name)[0], TextureChain(pack), [tuple(c) for c in cells]
+        p, chain, cells = self._ready(name)[0], TextureChain(_textures(pack)[0]), [tuple(c) for c in cells]
         spots = [s for x, y, z in cells for i in (0, 1) for j in (0, 1) for k in (0, 1) for s in [p.camera.see((x + i, y + j, z + k))] if s]
         if not spots:
             raise ValueError("these cells are not on the photo")
@@ -1093,7 +1218,7 @@ class Shoot:
         differences from one block to the next that count. The picture shows photo, build, and the build's differences in red."""
         from .render.shot import shot
         from .render.textures import TextureChain
-        chain, rows, wrong, good, total, empty = TextureChain(pack), [], {}, 0, 0, set()
+        chain, rows, wrong, good, total, empty = TextureChain(_textures(pack)[0]), [], {}, 0, 0, set()
         for p in self._ready():
             w, h, px, owner = shot(build, p.camera, width, chain, glass="dark")
             photo = _resized(p.sheet, (0, 0, 1, 1), width)
