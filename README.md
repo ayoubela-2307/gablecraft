@@ -165,6 +165,11 @@ Pointed arches, rib vaults, coloured windows with tracery, roses, flying buttres
 <sub>“A Gothic cathedral with a crypt and a stair up to the bells.” (<a href="examples/gallery/gothic_cathedral.py">script</a>, drawn with the bundled free
 textures).</sub></p>
 
+### Real mechanisms, tried inside the build
+
+With its sister skill [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab) (optional, Windows), a tavern gets a hidden door three wide and three high that looks like the cellar wall. The mechanism is then tried again in the real game, inside the
+finished build, and the answer says where a lamp or a wall disturbs it.
+
 ### Lights, alarms and words
 
 Servers whose lights flash for ever, an alarm, a hidden machine that makes an unbearable noise, and signs with words on them. The redstone lines are laid by the toolkit, and a line that brings no power is refused.

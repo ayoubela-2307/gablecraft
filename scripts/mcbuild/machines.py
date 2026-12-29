@@ -63,15 +63,20 @@ def dust(b: Build, cells, on="stone") -> int:
     for x, y, z in cells:
         if any((x + dx, y + 1, z + dz) in cells for dx, dz in SIDES.values()):
             b.set(x, y + 1, z, AIR)
-    for x, y, z in cells:
-        joins = {s: _joins(b, x, y, z, s) for s in SIDES}
-        some = [s for s in SIDES if joins[s] != "none"]
-        if not some:
-            joins = dict.fromkeys(SIDES, "side")
-        elif len(some) == 1:
-            joins[OPPOSITE[some[0]]] = "side"
-        b.set(x, y, z, "redstone_wire[" + ",".join(f"{k}={v}" for k, v in sorted({**joins, "power": 0}.items())) + "]")
+    for c in cells:
+        _join(b, *c)
     return len(cells)
+
+
+def _join(b: Build, x: int, y: int, z: int, power=0) -> None:
+    """Give the dust at (x, y, z) the connections of the game: a cross when it is alone, a straight line when it meets one thing."""
+    joins = {s: _joins(b, x, y, z, s) for s in SIDES}
+    some = [s for s in SIDES if joins[s] != "none"]
+    if not some:
+        joins = dict.fromkeys(SIDES, "side")
+    elif len(some) == 1:
+        joins[OPPOSITE[some[0]]] = "side"
+    b.set(x, y, z, "redstone_wire[" + ",".join(f"{k}={v}" for k, v in sorted({**joins, "power": power}.items())) + "]")
 
 
 def _remember(b: Build, cells: Dict[Pos, str]) -> Dict[Pos, str]:

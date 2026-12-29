@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.0 (2026-12-29)
+
+- **Works with [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab)**, the skill that tries redstone in the real game: `circuits.load` and `circuits.place` set its mechanisms in a build by one of their ports, with their contents and their
+  author, and `circuits.trial(b)` plays their trial again inside the finished build, walls, lamps and furniture included. It says where something disturbs them. Without Circuit Lab nothing changes.
+- **A hidden door three wide and three high**, `circuits.hidden_door`: each leaf wears the block of the wall it stands behind, a button on each side, set shut. It takes the door of SacredRedstone from the library of Circuit Lab.
+- `finish` names the authors to credit, and says which mechanism was not tried in the build as it stands.
+
 ## 0.28.0 (2026-12-29)
 
 - **Roofs get their real materials:** `Shoot.materials(build)` names every block that the images show, stairs and slabs too, each by its own pattern, and `put` gives them to the build without touching a shape. On images of a real video,

@@ -21,6 +21,8 @@ class Build:
         self.blocks: Dict[Pos, str] = {}
         self.machines: List[Dict[Pos, str]] = []      # see machines.py
         self.texts: Dict[Pos, "Words"] = {}           # what signs say, see props.sign
+        self.circuits: list = []                      # mechanisms of Circuit Lab, see circuits.py
+        self.data: Dict[Pos, tuple] = {}              # contents of their containers: (id, text, tags)
 
     # --- editing ---------------------------------------------------------
     def set(self, x: int, y: int, z: int, state) -> None:
@@ -64,12 +66,15 @@ class Build:
             self.blocks[(x + dx, y + dy, z + dz)] = s
         self.machines += [{(x + dx, y + dy, z + dz): s for (x, y, z), s in m.items()} for m in getattr(other, "machines", ())]
         self.texts.update({(x + dx, y + dy, z + dz): t for (x, y, z), t in other.texts.items()})
+        self.circuits += [c.moved(dx, dy, dz) for c in getattr(other, "circuits", ())]
+        self.data.update({(x + dx, y + dy, z + dz): d for (x, y, z), d in getattr(other, "data", {}).items()})
 
     def copy(self) -> "Build":
         b = Build(self.name, self.author)
         b.blocks = dict(self.blocks)
         b.machines = [dict(m) for m in getattr(self, "machines", ())]
         b.texts = dict(self.texts)
+        b.circuits, b.data = list(getattr(self, "circuits", ())), dict(getattr(self, "data", {}))
         return b
 
     # --- transforms --------------------------------------------------------

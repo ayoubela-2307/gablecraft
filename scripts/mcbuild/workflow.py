@@ -3,6 +3,7 @@ import os
 from typing import Optional, Sequence
 
 from .build import Build
+from .circuits import notes as mechanisms
 from .connect import finalize
 from .env import home
 from .formats import save
@@ -82,6 +83,7 @@ def finish(build: Build, base: str, views: Sequence[str] = ("sw", "ne"), scale: 
         from .render import crop
         near = crop(final, area)
         images.append(render(near, f"{picture}_close.png", view=views[0], scale=auto_scale(near.bounds()[1]), pack=pack))
+    notes += mechanisms(build)
     older, only = needs(final)                       # written for that version, the renamed blocks are no obstacle
     issues = lint(final, pack=pack)
     blocks = sum(1 for _ in final)

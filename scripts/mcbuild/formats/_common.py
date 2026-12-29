@@ -26,7 +26,7 @@ def block_data(build: Build, version=None) -> Dict[Tuple[int, int, int], Tuple[s
     """What the game keeps beside the state of a block, in local coordinates: {(x, y, z): (id, data)}. A lit comparator must
     say how much it gives, or it gives nothing once pasted; a sign has its words."""
     (x0, y0, z0), _ = build.bounds()
-    out = {}
+    out = {(x - x0, y - y0, z - z0): (kind, tags) for (x, y, z), (kind, _, tags) in getattr(build, "data", {}).items() if build.blocks.get((x, y, z), AIR) != AIR}
     for (x, y, z), s in build.blocks.items():
         if s.startswith("minecraft:comparator[") and "powered=true" in s:
             dx, dz = {"north": (0, 1), "south": (0, -1), "west": (1, 0), "east": (-1, 0)}[parse_state(s)[1].get("facing", "north")]

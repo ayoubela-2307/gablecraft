@@ -295,6 +295,18 @@ Redstone that must still work once the build is finished. Call `keep(b)` last. H
 `machines.damaged(b)` — the changed cells of each machine that no longer is as it was set.
 `machines.movable(state)` — whether a sticky piston can carry this block and it carries power: a plain full block.
 
+## Mechanisms from Circuit Lab (`from mcbuild import circuits`)
+
+Circuits that another skill, `redstone`, tested in the real game; the finished build is tested there too. How to use them: [circuit-lab.md](circuit-lab.md).
+
+`circuits.where()` — the folder of Circuit Lab, or None when it is not on this computer (then the others raise `RuntimeError`, which says what to do).
+`circuits.shelf(*words)` — what it has tested, one line each: name, size, ports.
+`circuits.load(name)` — a `Mechanism` of its library: `ports`, `credits`, `scenario`, `box()`, `after(("press", "outside"))` (as the game leaves it after that gesture).
+`circuits.wrap(circuit, scenario=None, name='circuit', spam=None)` — a `Mechanism` from a circuit just made with its toolkit, `redkit`.
+`circuits.place(b, mechanism, x, y, z, port=None, facing='south', front='south', skin=None, hollow=True)` — set in the build, `port` at `(x, y, z)`. Returns `ports` in the build and `cells`; `machines.keep(b)` protects it.
+`circuits.hidden_door(b, x, y, z, facing='south', rock=None, lamp='ochre_froglight')` — a door three wide and three high that looks like the wall, with a button outside and one inside. Set as `machines.secret_door`, in a wall 15 wide, 11 high and 8 thick behind its face. `open()`, `close()`, `opening`, `outside`, `inside`.
+`circuits.trial(b, margin=2)` — every mechanism tried again in the real game, in the finished build; `.ok`, and `print()` says where something goes wrong. Some minutes.
+
 ## Sound and light (`from mcbuild import signals`)
 
 Lights that flash for ever, an alarm, a machine that makes an unbearable noise, and the lines between them. How to use them: [machines.md](machines.md).
