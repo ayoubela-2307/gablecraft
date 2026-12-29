@@ -4,17 +4,20 @@
 without a window. `circuits` takes its mechanisms, sets them in a beautiful build, and **plays their trial again on the finished build**: walls painted, lamps hung, furniture in.
 Functions: [api.md](api.md), section "Mechanisms from Circuit Lab".
 
-**Is it here?** `circuits.where()` gives its folder, or None. It needs Windows, Python 3.11 and Java. Without it, use `machines.secret_door`, `secret_stairs` or
+**Is it here?** `circuits.where()` gives its folder, or None. It needs Windows, Python 3.11, Java, and 2 GB free on the disk C: each time Minecraft starts. Without it, use `machines.secret_door`, `secret_stairs` or
 `hidden_stairs` ([machines.md](machines.md)), and tell the user in one line that Circuit Lab would open more. Never install it without a yes.
 
 ## Which way
 
 | The user wants | Take |
 |---|---|
-| A hidden door 2x2, stairs that appear, lights that flash | `machines`, `signals`: nothing else to install, already tested |
+| A hidden door 2x2, lights that flash | `machines`, `signals`: nothing else to install, already tested |
+| Stairs that come out of a wall | `machines.hidden_stairs`: a lever at the foot and one upstairs, so that nobody is stuck above. `motion.stairs` of Circuit Lab has one command: only where one never needs it from the other end |
 | A hidden door 3x3 | `circuits.hidden_door` |
 | Something Circuit Lab has tested here | `print(circuits.shelf("sorter"))`, then `circuits.load(name)` and `circuits.place` |
 | Anything else that moves, sorts, counts or waters | the skill `redstone` first, for the circuit alone; then `circuits.wrap` and `circuits.place` |
+
+`circuits.watch(stairs)` lets the trial play a `secret_door`, `secret_stairs` or `hidden_stairs` of `machines` too, once the walls are painted and the machine is shut.
 
 **Who does what:** the circuit is designed and proven alone, with the rules of `redstone`. The building is drawn with the rules of this skill. `circuits.trial` proves both together.
 
@@ -46,8 +49,12 @@ finish(b, "cellar", formats=("litematic",))
 
 - **Where:** seen from outside, `(x, y, z)` is the lowest cell of the opening on the left, one block behind the face. Count 3 blocks of rock on its left, 9 on its right, 3 below the
   floor, 8 above it, 8 behind the face. **The button stands on the wall, 4 blocks to the right of the opening:** the room must reach that far (`door.outside`, `door.inside` give the cells).
+- **Under a house, count the depth:** the machine rises 8 above the floor of the cellar, so that floor lies 10 below the grass at least. The way down is a flight or a stair tower that goes on below
+  the ground floor (`elements.spiral_stairs(..., landings=[y of the ground floor])`: the layer one walks **on**, not the first one of air).
+- **Draw the place first:** `hidden_door(..., draft=True)` gives the look at once, shut and open, without redstone nor lab. `finish` reminds you to take `draft` away.
 - **Hide the hollow.** The shut door is one block deep in the wall. Bare, it draws a square. Stand posts on both sides, repeat them along the wall with a beam and brackets: it becomes one bay among
-  others and nobody looks twice. Paint the wall before: the leaves wear the blocks they stand behind, one by one.
+  others and nobody looks twice. Paint the wall before: the leaves wear the blocks they stand behind, one by one. What makes the other bays goes **in front** of the wall
+  (posts, a beam, barrels), never into it: the wall 9 blocks to the right belongs to the machine.
 - **The first time takes some minutes:** the real game shuts the door once to see where each leaf goes. The answer is kept in `circuits/` of the shared folder.
 - Its library must hold `door-3x3`. If the error says it does not, ask `redstone` to rebuild it: the door is by SacredRedstone, on the Minecraft Wiki, CC BY-NC-SA 3.0. Name the author when you
   hand over the build. Never put this door in a shared recipe or in something sold.
@@ -123,7 +130,8 @@ three times in a row, and with commands that come too fast when `spam` says how.
 - **Call it after `machines.keep(b)`,** in the background: Minecraft starts twice. "Lab busy" means that another session is using it: wait. Never stop a Java you did not start.
 - It answers with the place in the build where something goes wrong. "Do not stay as they are": a block touches the machine, look at that cell. "Does not work": a part is blocked or missing. Move what you
   added, never a part of the machine.
-- `finish` says which mechanism was not tried **as it stands**: a lantern hung after the trial, and it says so again.
+- `finish` says which mechanism was not tried **as it stands**: a lantern hung after the trial, and it says so again. A script that runs again without its trial and draws the same thing is recognised.
+- In brackets, what the trial left out, such as "commands too fast: not tested": repeat it to the user.
 - **The trial does not walk.** Check yourself that one can reach the button: a stair landing one block too high shuts a cellar off, and `finish` says so under `bad_steps`.
 - **Tell the user what was tried:** "opened and shut in Minecraft 26.4.1 inside this build", with the version that `trial` prints. No player, creature or minecart takes part, and other versions were not tried.
-- `RuntimeError` or `LabError`: the lab could not answer. The mechanism is then "tested alone, not in the build": say so.
+- `RuntimeError` or `LabError`: the lab could not answer (a disk with less than 2 GB free, for example: tell the user, and delete nothing of theirs). The mechanism is then "tested alone, not in the build": say so.

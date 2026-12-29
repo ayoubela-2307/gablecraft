@@ -14,6 +14,16 @@ class Words(NamedTuple):
     glow: bool = False
 
 
+class Cells(dict):
+    """The blocks of a machine, {(x, y, z): state}. open: the same when its way is open, for who asks where one can walk."""
+    open: Dict[Pos, str] = {}
+
+    def moved(self, dx: int, dy: int, dz: int) -> "Cells":
+        new = Cells({(x + dx, y + dy, z + dz): s for (x, y, z), s in self.items()})
+        new.open = {(x + dx, y + dy, z + dz): s for (x, y, z), s in getattr(self, "open", {}).items()}
+        return new
+
+
 class Build:
     def __init__(self, name: str = "build", author: str = "mcbuild"):
         self.name = name
@@ -64,7 +74,7 @@ class Build:
         """Copy every block of `other` (air included) shifted by (dx, dy, dz)."""
         for (x, y, z), s in other.blocks.items():
             self.blocks[(x + dx, y + dy, z + dz)] = s
-        self.machines += [{(x + dx, y + dy, z + dz): s for (x, y, z), s in m.items()} for m in getattr(other, "machines", ())]
+        self.machines += [Cells.moved(m, dx, dy, dz) for m in getattr(other, "machines", ())]
         self.texts.update({(x + dx, y + dy, z + dz): t for (x, y, z), t in other.texts.items()})
         self.circuits += [c.moved(dx, dy, dz) for c in getattr(other, "circuits", ())]
         self.data.update({(x + dx, y + dy, z + dz): d for (x, y, z), d in getattr(other, "data", {}).items()})
@@ -72,7 +82,7 @@ class Build:
     def copy(self) -> "Build":
         b = Build(self.name, self.author)
         b.blocks = dict(self.blocks)
-        b.machines = [dict(m) for m in getattr(self, "machines", ())]
+        b.machines = [Cells.moved(m, 0, 0, 0) for m in getattr(self, "machines", ())]
         b.texts = dict(self.texts)
         b.circuits, b.data = list(getattr(self, "circuits", ())), dict(getattr(self, "data", {}))
         return b

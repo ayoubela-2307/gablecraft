@@ -2,7 +2,7 @@
 import unittest
 
 import _paths  # noqa: F401
-from mcbuild import Build, light, lint, machines, paint, physics
+from mcbuild import Build, elements, light, lint, machines, paint, physics
 from mcbuild.build import AIR
 from mcbuild.formats import load, save
 from mcbuild.transform import rotate_state
@@ -163,6 +163,32 @@ def wired(test, s, *states):
             props = Model(cells).props[lever]
             held = beside(lever, "down" if props["face"] == "floor" else {"south": "north", "north": "south", "west": "east", "east": "west"}[props["facing"]])
             test.assertTrue(machines.movable(cells[held]), cells[held])
+
+
+class Reachable(unittest.TestCase):
+    def test_a_room_behind_a_secret_is_reachable(self):
+        b = Build("cliff")
+        b.fill(0, -4, 0, 40, -1, 40, "stone")
+        b.fill(0, 0, 0, 40, 0, 40, "grass_block")
+        b.fill(6, 1, 6, 34, 9, 30, "stone")
+        b.fill(14, 1, 12, 26, 4, 23, "air")                               # the secret room, with a cupboard behind a door
+        b.fill(20, 1, 9, 20, 2, 10, "air")
+        elements.door(b, 20, 1, 11, "south", wood="spruce")
+        d = machines.secret_door(b, 20, 1, 29, "south")
+        b.fill(20, 1, 24, 21, 2, 24, "air")
+        d.close()
+        unreachable = lambda c: [i.message for i in lint(c) if i.kind == "unreachable"]
+        self.assertEqual(unreachable(b), [])
+        town = Build("town")
+        town.paste(b, 3, 0, 5)
+        self.assertEqual(unreachable(town), [])
+        self.assertEqual(unreachable(b.copy()), [])
+        plain = Build("dust")
+        plain.machines.append({(0, 0, 0): "minecraft:stone"})             # as signals.py writes them
+        town.paste(plain, 1, 0, 0)
+        self.assertEqual(town.machines[-1], {(1, 0, 0): "minecraft:stone"})
+        b.fill(20, 1, 13, 20, 3, 13, "stone"); b.fill(19, 1, 12, 19, 3, 12, "stone"); b.fill(21, 1, 12, 21, 3, 12, "stone")
+        self.assertEqual(len(unreachable(b)), 1)                          # a door that is really walled in is still found
 
 
 class HiddenStairs(unittest.TestCase):

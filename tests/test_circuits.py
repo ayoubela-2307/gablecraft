@@ -268,6 +268,99 @@ class AloneTests(unittest.TestCase):
         self.assertEqual(circuits.notes(Build("b")), [])
 
 
+class SecretTests(WithLab):
+    """The machines of machines.py in the trial of the finished build, and what two new Claudes stumbled on."""
+
+    def stairs(self):
+        b = Build("cliff")
+        b.fill(-4, -3, -4, 32, -1, 32, "stone_bricks")
+        b.fill(0, 0, 0, 28, 7, 28, "andesite")
+        return b, machines.hidden_stairs(b, 14, 0, 28, "south", "left", 6)
+
+    def test_hidden_stairs_take_part_in_the_trial(self):
+        b, s = self.stairs()
+        with self.assertRaisesRegex(ValueError, "watch"):
+            circuits.trial(b)
+        before = dict(b.blocks)
+        p = circuits.watch(s)
+        self.assertEqual(b.blocks, before)                                 # looking at both states changes nothing
+        self.assertEqual((p.ports["foot"], p.ports["top"]), (s.foot, s.top))
+        steps = p.mechanism.scenario["steps"]
+        self.assertEqual([e["port"] for e in steps if e.get("do") == "pull"], ["foot", "top", "top", "foot"])
+        first = [e for e in steps if e.get("port") == "part-0"]
+        self.assertEqual([e["is"].partition(":")[2] for e in first], ["air", "andesite", "air", "andesite", "air"])
+        self.assertTrue(circuits.trial(b).ok)
+
+    def test_both_secret_ways_too(self):
+        b = Build("cliff")
+        b.fill(-20, -14, -20, 40, 12, 28, "stone")
+        door = machines.secret_door(b, 0, 0, 27, "south")
+        door.close()
+        self.assertEqual([e["is"] for e in circuits.watch(door).mechanism.scenario["steps"] if e.get("port") == "part-0"][:2], ["minecraft:stone", AIR])
+        b.fill(-20, 13, -20, 40, 13, 28, "spruce_planks")
+        stairs = machines.secret_stairs(b, 10, 13, 0, "east", depth=8)
+        w = circuits.watch(stairs)
+        self.assertEqual([e["port"] for e in w.mechanism.scenario["steps"] if e.get("do") == "pull"], ["top", "foot", "foot", "top"])
+        self.assertEqual(len(b.circuits), 2)
+
+    def test_a_build_tried_once_is_remembered(self):
+        def make():
+            b, s = self.stairs()
+            circuits.watch(s)
+            return b
+        self.assertTrue(any("not yet" in n for n in circuits.notes(make())))
+        circuits.trial(make())
+        self.assertEqual(circuits.notes(make()), [])                       # the script runs again, without the trial
+        b = make()
+        b.set(*b.circuits[0].out(next(p for p, s in b.circuits[0].mechanism.blocks.items() if "bulb" in s)), "stone")
+        self.assertTrue(any("not yet" in n for n in circuits.notes(b)))
+
+    def test_what_was_left_out_of_the_trial_is_said(self):
+        b, s = self.stairs()
+        circuits.watch(s)
+        circuits.where() and circuits.shelf()
+        import redkit.robust as robust
+        plain = robust.report
+        robust.report = lambda *a: type("R", (), {"ok": True, "failures": {}, "untested": ["commands too fast: not tested"]})()
+        self.addCleanup(setattr, robust, "report", plain)
+        self.assertIn("commands too fast: not tested", str(circuits.trial(b)))
+
+    def test_a_full_disk_says_so(self):
+        class DiskFull(Exception):
+            pass
+        b, s = self.stairs()
+        circuits.watch(s)
+        circuits.shelf()
+        import redkit.lab as lab
+
+        def full(*a, **k):
+            raise DiskFull("C: 0.6 GB free, at least 2 needed")
+        plain = lab.settle_all, lab.run_cases
+        lab.settle_all = lab.run_cases = full
+        self.addCleanup(lambda: (setattr(lab, "settle_all", plain[0]), setattr(lab, "run_cases", plain[1])))
+        with self.assertRaisesRegex(RuntimeError, "free some space"):
+            circuits.trial(b)
+        with self.assertRaisesRegex(RuntimeError, "free some space"):
+            circuits.load("hatch").after(("press", "in"))
+
+    def test_a_draft_of_the_big_door_needs_no_lab(self):
+        os.environ["CIRCUIT_LAB_DIR"] = os.path.join(self.tmp.name, "nothing-here")
+        b = Build("cellar")
+        b.fill(-20, -6, -20, 20, 12, 1, "stone_bricks")
+        d = circuits.hidden_door(b, 0, 0, 0, "south", draft=True)
+        self.assertEqual({b.get(*p) for p in d.opening}, {"minecraft:stone_bricks"})
+        self.assertEqual((d.outside, d.inside), ((6, 1, 2), (2, 1, -5)))
+        d.open()
+        self.assertEqual({b.get(*p) for p in d.opening}, {AIR})
+        d.close()
+        self.assertTrue(any("draft" in n for n in circuits.notes(b)))
+        with self.assertRaisesRegex(ValueError, "draft"):
+            circuits.trial(b)
+        c = Build("town")
+        c.paste(b, 50, 0, 0)
+        self.assertTrue(any("draft" in n for n in circuits.notes(c)))
+
+
 @unittest.skipUnless(os.environ.get("GABLECRAFT_LAB") and circuits.where(), "starts Minecraft: set GABLECRAFT_LAB=1, with Circuit Lab installed")
 class RealLabTests(unittest.TestCase):
     def test_a_hidden_door_works_and_a_spoiled_one_is_found(self):
@@ -280,8 +373,16 @@ class RealLabTests(unittest.TestCase):
                 b.set(*door.out((7, 5, -6)), "redstone_block")
                 b.set(*door.out((7, 5, -5)), "redstone_wire")
             town.paste(b, dx, 0, 0)
-        good, bad = circuits.trial(town).lines
+        ways = Build("cliff")
+        ways.fill(-22, -6, -22, 22, 12, 27, "stone")
+        way = machines.secret_door(ways, 0, 0, 26, "south")
+        way.close()
+        circuits.watch(way)
+        town.paste(ways, 120, 0, 0)
+        good, small, bad = sorted(circuits.trial(town).lines, key=lambda t: ("works in this build" not in t, t))
         self.assertIn("works in this build", good)
+        self.assertNotIn("not tested", good)
+        self.assertIn("secret-door: works in this build", small)
         self.assertNotIn("works in this build", bad)
 
 

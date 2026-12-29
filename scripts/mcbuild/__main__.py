@@ -118,6 +118,9 @@ def cmd_doc(args):
             if f is None:
                 missing.append(f"no {n!r} in {module}" + "".join(f"; there is {m}" for m in _elsewhere(n)[:3]))
                 continue
+            if not callable(f) and not inspect.ismodule(f):                      # a list of names, a table: its value
+                print(f"{module}.{n} = {f!r}\n")
+                continue
             sign = str(inspect.signature(f)) if callable(f) else ""
             text = inspect.getdoc(f) or ""
             print(f"{module}.{n}{sign}\n    " + (text if what else text.split("\n\n")[0]).replace("\n", "\n    ") + "\n")

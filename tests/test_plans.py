@@ -95,6 +95,13 @@ class Plans(unittest.TestCase):
                 self.assertEqual([i.message for i in lint(build(**kw)) if i.kind in BUGS], [])
 
 
+    def test_the_stair_tower_ends_on_a_step(self):
+        for storeys in (2, 3):                                         # the floor of the upper door used to cover the last step: one had to jump
+            b = recipe("wings")(storeys=storeys)
+            for y in range(7, 2 + 5 * storeys - 4, 5):
+                self.assertTrue(b.get(7, y, 11).split("[")[0].endswith("_stairs"), (storeys, y, b.get(7, y, 11)))
+
+
 class Reported(unittest.TestCase):
     """What Claudes who only had the skill stumbled on."""
 

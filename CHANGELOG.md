@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.0 (2026-12-29)
+
+Two Claudes who only had the skills built a tavern with a hidden door 3x3 and a wizard tower with stairs that come out of the wall. Both worked in the real game. This is what they stumbled on.
+
+- **The stair tower of the recipe `wings` ends on its last step.** The floor of the upper door covered it, and one had to jump.
+- **`circuits.watch(machine)`:** the secret door, the secret stairs and the hidden stairs that come with Gablecraft take part in the trial of the finished build.
+- **`circuits.hidden_door(..., draft=True)`** draws the door at once, without the lab, to work on the place.
+- The trial says what it left out, and a build that passed is recognised when its script runs again. A disk that is nearly full is said in plain words.
+- `unreachable` knows that a secret way opens: the rooms behind it are no longer reported.
+- `mcbuild doc interiors.ROOMS` shows the value of a list or a table; the guide says how deep a cellar must be, and which stairs to choose.
+
 ## 0.29.0 (2026-12-29)
 
 - **Works with [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab)**, the skill that tries redstone in the real game: `circuits.load` and `circuits.place` set its mechanisms in a build by one of their ports, with their contents and their

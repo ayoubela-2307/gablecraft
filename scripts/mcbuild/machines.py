@@ -5,10 +5,10 @@ is remembered in `b.machines`. Call `keep(b)` last, after light, physics and pla
 the lint of finish() says when a machine is damaged.
 """
 from collections import Counter
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from .blockstate import normalize, parse_state
-from .build import AIR, Build
+from .build import AIR, Build, Cells
 from .connect import is_full
 from .light import level as light_level
 from .transform import mirror_state, rotate_state
@@ -82,8 +82,26 @@ def _join(b: Build, x: int, y: int, z: int, power=0) -> None:
 def _remember(b: Build, cells: Dict[Pos, str]) -> Dict[Pos, str]:
     if not hasattr(b, "machines"):
         b.machines = []
+    cells = Cells(cells)
     b.machines.append(cells)
     return cells
+
+
+def _both(machine) -> Tuple[Dict[Pos, str], Dict[Pos, str]]:
+    """The cells of a secret_door, secret_stairs or hidden_stairs, shut then open; the build is left as it is."""
+    b, cells = machine.b, machine.cells
+    now, there = dict(cells), {p: b.blocks.get(p) for p in cells}
+    found = []
+    for turn in ((machine.back, machine.out) if hasattr(machine, "out") else (machine.close, machine.open)):
+        turn()
+        found.append(dict(cells))
+    cells.update(now)
+    for p in found[1]:
+        if there.get(p) is None:
+            b.blocks.pop(p, None)
+        else:
+            b.blocks[p] = there[p]
+    return found[0], found[1]
 
 
 def _set_in(b: Build, part: Dict[Pos, str], x: int, y: int, z: int, facing: str) -> Dict[Pos, str]:
@@ -124,6 +142,7 @@ class SecretDoor:
         self.b, self.at, self.facing, self.cells, self._skins = b, at, facing, cells, skins
         self.outside, self.inside = (self._cell(*p) for p in (_OUT, _IN))
         self.opening = [self._cell(i, j, 0) for j in (0, 1) for i in (0, 1)]
+        self.cells.open = _both(self)[1]
 
     def _cell(self, i, j, k):
         for _ in range(_TURNS[self.facing]):
@@ -277,6 +296,7 @@ class SecretStairs:
         self.opening = [site.cell(-n, count, k) for n in range(count - 1, count - 4, -1) for k in (1, 2)]
         self.steps = [site.cell(-n, n, k) for n in range(count - 2) for k in (1, 2)]
         self.top, self.foot = site.cell(-count - 3, count + 1, 5), site.cell(3, 1, 1)
+        self.cells.open = _both(self)[1]
 
     def open(self):
         """The stairs are there: to draw them, to check the way on foot, or to deliver them open."""
@@ -414,6 +434,7 @@ class HiddenStairs:
         self.cells = _remember(site.b, site.lay(part))
         self.steps = [site.cell(-n, n, 1) for n in range(count)]
         self.sill, self.foot, self.top = site.cell(-count, count, 1), site.cell(6, 1, 1), site.cell(*top)
+        self.cells.open = _both(self)[1]
 
     def out(self):
         """The steps stand in front of the wall, as after a pull: to draw them, to check the way, or to deliver them out."""

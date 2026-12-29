@@ -20,7 +20,7 @@ from . import nbt as tags
 from .build import Build
 from .connect import finalize, is_full
 from .env import home
-from .machines import SIDES, _TURNS, _join, _joins, _remember, dust, movable
+from .machines import SIDES, _TURNS, _join, _joins, _both, _remember, dust, movable
 from .transform import rotate_state
 
 Pos = Tuple[int, int, int]
@@ -51,6 +51,16 @@ def _lab(*names):
     except (ImportError, SyntaxError) as e:
         raise RuntimeError(f"Circuit Lab is in {folder} but does not start here: {e}. It needs Windows and Python 3.11 or later") from None
     return found if len(found) > 1 else found[0]
+
+
+def _play(what, *args, **options):
+    """Ask the lab something; a full disk is said in words that help."""
+    try:
+        return what(*args, **options)
+    except Exception as e:
+        if type(e).__name__ != "DiskFull":
+            raise
+        raise RuntimeError(f"Circuit Lab does not start Minecraft on a disk that is nearly full: {e}. Tell the user, who can free some space; delete nothing of theirs") from e
 
 
 class Mechanism:
@@ -90,7 +100,7 @@ class Mechanism:
             end = 5 + len(steps) * wait
             case = {"id": "after", "circuit": self._json(self.blocks, low), "scenario": {"max_ticks": end + 30, "rest": False, "steps": moves + [{"at": end, "until": end + 20, "expect": "calm"}]}}
             with tempfile.TemporaryDirectory(prefix="gablecraft-") as out:
-                got = lab.run_cases([case], Path(out), trace=True)["cases"][0]
+                got = _play(lab.run_cases, [case], Path(out), trace=True)["cases"][0]
                 if not got["ok"]:
                     raise RuntimeError(f"{self.name} does not come to rest after {steps}: {_said(got['failure'], low)}")
                 now = {here(p): s for p, s in self.blocks.items()}
@@ -180,6 +190,7 @@ class Placed:
         self.mechanism, self.at, self.origin, self.turns, self.skin = mechanism, tuple(at), tuple(origin), turns, skin
         self.cells: Dict[Pos, str] = {}
         self.tried = None
+        self.draft = False
 
     def out(self, p: Pos) -> Pos:
         """From a cell of the mechanism to the build."""
@@ -195,6 +206,7 @@ class Placed:
     def moved(self, dx: int, dy: int, dz: int) -> "Placed":
         new = Placed(self.mechanism, (self.at[0] + dx, self.at[1] + dy, self.at[2] + dz), self.origin, self.turns, self.skin)
         new.cells = {(x + dx, y + dy, z + dz): s for (x, y, z), s in self.cells.items()}
+        new.draft = self.draft
         return new
 
 
@@ -224,6 +236,30 @@ def place(b: Build, mechanism: Mechanism, x: int, y: int, z: int, port: Optional
     placed.cells = _remember(b, _lay(b, placed, {**blocks, **mechanism.blocks}))
     b.data.update({placed.out(p): d for p, d in mechanism.data.items()})
     b.circuits.append(placed)
+    return placed
+
+
+def watch(machine) -> Placed:
+    """Let trial() play a secret_door, secret_stairs or hidden_stairs of machines.py too, in the finished build: each lever or button is used from both
+    states. Call it once the walls are painted, with the machine shut as it is delivered."""
+    shut, opened = _both(machine)
+    if any(machine.b.get(*p) != shut[p] and not (movable(machine.b.get(*p)) and movable(shut[p])) for p in shut if shut[p] != opened[p]):
+        raise ValueError("deliver it shut: call close() or back() before circuits.watch")
+    door = hasattr(machine, "outside")
+    seen = [p for p in [*getattr(machine, "opening", ()), *getattr(machine, "steps", ())] if shut[p] != opened[p]]
+    first, second = ("outside", "inside") if door else ("foot", "top") if hasattr(machine, "sill") else ("top", "foot")
+    ports = {**{f"part-{n}": p for n, p in enumerate(seen)}, first: getattr(machine, first), second: getattr(machine, second)}
+    do, steps, at = "press" if door else "pull", [], 0
+    look = lambda state, at, until: [{"at": at, "until": until, "expect": "block", "port": f"part-{n}", "is": block_id(state[p])} for n, p in enumerate(seen)]
+    steps += look(shut, 0, 4)
+    for n, port in enumerate((first, second, second, first)):
+        at = 5 + 120 * n
+        steps += [{"at": at, "do": do, "port": port}, *look(shut if n % 2 else opened, at + _FAR, at + 115)]
+    scenario = {"max_ticks": at + 300, "steps": [*steps, {"at": at + 116, "by": at + 290, "expect": "rest"}]}
+    name = "secret-door" if door else "hidden-stairs" if hasattr(machine, "sill") else "secret-stairs"
+    placed = Placed(Mechanism(name, shut, ports, scenario, spam={"port": first, "do": do, "wait": 100}), (0, 0, 0), (0, 0, 0), 0, {})
+    placed.cells = machine.cells
+    machine.b.circuits.append(placed)
     return placed
 
 
@@ -266,6 +302,17 @@ def _big_door() -> Tuple[Mechanism, List[Pos]]:
     return Mechanism("hidden-door-3x3", part.blocks, ports, None, credits), leaves
 
 
+def _draft_door() -> Tuple[Mechanism, List[Pos]]:
+    """The same door without its machine: to draw the place where it goes."""
+    part = Build("door")
+    part.fill(-3, -3, -7, 11, 7, 1, "stone")
+    part.fill(0, 0, -7, 2, 2, 1, AIR)
+    part.set(6, 1, 2, "stone_button[face=wall,facing=south]")
+    part.set(2, 1, -5, "stone_button[face=wall,facing=west]")
+    ports = {"outside": (6, 1, 2), "inside": (2, 1, -5), **{f"passage-{i}-{j}": (i, j, 0) for i, j in _OPENING}}
+    return Mechanism("hidden-door-3x3", part.blocks, ports), [(8, j, -3 - i) for i, j in _OPENING]
+
+
 class HiddenDoor(Placed):
     """What hidden_door() returns. opening: its nine cells; outside, inside: the buttons."""
 
@@ -283,9 +330,11 @@ class HiddenDoor(Placed):
                                         for i, j in _OPENING]
         self.mechanism.scenario = {"max_ticks": 320, "steps": [*look(full, 0, 4), {"at": 5, "do": "press", "port": "outside"}, *look(not full, 5 + _FAR, 104),
                                                                {"at": 105, "do": "press", "port": "inside"}, *look(full, 105 + _FAR, 210), {"at": 210, "by": 310, "expect": "rest"}]}
+        self.mechanism.spam = {"port": "outside", "do": "press", "wait": 100, "rest": False,                 # it ignores what comes too fast: twenty presses leave it on the other side
+                               "then": [{"at": 5, "do": "press", "port": "outside"}, *look(full, 5 + _FAR, 104)]}
 
 
-def hidden_door(b: Build, x: int, y: int, z: int, facing: str = "south", rock=None, lamp="ochre_froglight") -> HiddenDoor:
+def hidden_door(b: Build, x: int, y: int, z: int, facing: str = "south", rock=None, lamp="ochre_froglight", draft: bool = False) -> HiddenDoor:
     """A door three wide and three high that looks like the wall around it, with a button outside and one inside. Needs Circuit Lab, with
     `door-3x3` in its library; Minecraft 1.21 or later. It is set shut; `door.open()` shows it open.
 
@@ -294,18 +343,23 @@ def hidden_door(b: Build, x: int, y: int, z: int, facing: str = "south", rock=No
     from three below the floor, 8 thick behind its face. Holes there are filled with `rock` (default: what is most common there). The leaves wear the blocks of the
     face they stand behind. Dig both rooms first or after, but leave the wall of the button free: four blocks to the right of the opening outside, on the right wall of the
     way inside. lamp: a full block that shines, two of them in the walls of that way, or monsters appear in the hollows of the door. It comes with the first seven blocks of the way behind it; go on from the eighth. The 3x3 door is by SacredRedstone
-    (CC BY-NC-SA 3.0): name the author, and do not put it in a recipe or in something sold."""
+    (CC BY-NC-SA 3.0): name the author, and do not put it in a recipe or in something sold.
+
+    draft: the look alone, without redstone nor Circuit Lab, to design the place quickly. Take it away before the trial and the delivery."""
     if facing not in _TURNS:
         raise ValueError(f"facing must be one of {', '.join(_TURNS)}, not {facing!r}")
-    drawn, leaves = _big_door()
+    drawn, leaves = _draft_door() if draft else _big_door()
     marks = {p: f"minecraft:{dye}_concrete" for p, dye in zip(sorted(leaves), DYES)}         # to see in the game where each one goes
     marked = Mechanism(drawn.name, {**drawn.blocks, **marks}, drawn.ports, None, drawn.credits)
-    closed = marked.after(("press", "outside")).blocks
+    if draft:
+        closed = {**marked.blocks, **{p: "minecraft:stone" for p in leaves}, **{(i, j, 0): marks[p] for (i, j), p in zip(_OPENING, leaves)}}
+    else:
+        closed = marked.after(("press", "outside")).blocks
     goes = {s: p for p, s in closed.items() if s in marks.values() and p[2] == 0 and p[:2] in _OPENING}
     if len(goes) != 9:
         raise RuntimeError(f"the door-3x3 of this library does not shut as expected: {len(goes)} of its 9 cells are filled")
     door = HiddenDoor(drawn, (x, y, z), (0, 0, 0), _TURNS[facing], {})
-    door.b = b
+    door.b, door.draft = b, draft
     back = -door.turns % 4
     there = {p: b.get(*door.out(p)) for p in drawn.blocks}
     around = Counter(s for s in there.values() if movable(s))
@@ -341,6 +395,8 @@ def hidden_door(b: Build, x: int, y: int, z: int, facing: str = "south", rock=No
     door.opening = [door.out((i, j, 0)) for i, j in _OPENING]
     door.outside, door.inside = door.ports["outside"], door.ports["inside"]
     door.cells = _remember(b, {})
+    door.open()
+    door.cells.open = dict(door.cells)
     door.close()
     b.circuits.append(door)
     return door
@@ -397,7 +453,9 @@ def trial(b: Build, margin: int = 2) -> Verdict:
     Minecraft without a window, twice; count some minutes and run it in the background. Each mechanism is tried with the blocks that stand up to `margin` cells around it,
     on its four sides, across chunk borders, and three times in a row. print() the answer; `.ok` is True when all of them passed."""
     if not b.circuits:
-        raise ValueError("no mechanism of circuits.py in this build: place one first (secret_door and the others of machines.py were tested once and for all)")
+        raise ValueError("no mechanism of circuits.py in this build: place one first, or circuits.watch(door) for a secret_door, secret_stairs or hidden_stairs")
+    if any(p.draft for p in b.circuits):
+        raise ValueError("a hidden door is still a draft, without redstone: set it again without draft=True")
     lab, robust, circuit = _lab("lab", "robust", "circuit")
     final, lines, ok, ready = finalize(b), [], True, []
     for n, placed in enumerate(b.circuits):
@@ -417,7 +475,7 @@ def trial(b: Build, margin: int = 2) -> Verdict:
         return Verdict(ok, lines)
     folder = Path(tempfile.gettempdir()) / "gablecraft-trial"
     cases = []
-    for (placed, there, low, case), found in zip(ready, lab.settle_all([c["circuit"] for *_, c in ready], folder)):      # the walls and the dust as the game joins them
+    for (placed, there, low, case), found in zip(ready, _play(lab.settle_all, [c["circuit"] for *_, c in ready], folder)):      # the walls and the dust as the game joins them
         m = placed.mechanism
         if isinstance(found, Exception):
             ok = False
@@ -434,7 +492,7 @@ def trial(b: Build, margin: int = 2) -> Verdict:
         cases.append((placed, there, low, {**case, "circuit": found}))
     if cases:
         tries = [(c, robust.variants(c[3], c[0].mechanism.spam)) for c in cases]
-        verdict = lab.run_cases([v for _, vs in tries for v in vs], folder)
+        verdict = _play(lab.run_cases, [v for _, vs in tries for v in vs], folder)
         by = {r["id"]: r for r in verdict["cases"]}
         for (placed, there, low, case), vs in tries:
             report = robust.report(case, placed.mechanism.spam, 3, [by[v["id"]] for v in vs])
@@ -442,7 +500,9 @@ def trial(b: Build, margin: int = 2) -> Verdict:
             ok = ok and report.ok
             name = placed.mechanism.name
             if report.ok:
-                lines.append(f"{name}: works in this build, tried {len(vs)} times in Minecraft {verdict['game_version']}")
+                left = [t for t in getattr(report, "untested", ()) if "wider than a chunk" not in t]
+                lines.append(f"{name}: works in this build, tried {len(vs)} times in Minecraft {verdict['game_version']}" + (f" ({'; '.join(left)})" if left else ""))
+                _write_down(placed.tried)
             else:
                 first = next(iter(report.failures.values()))
                 lines.append(f"{name}: does not work in this build, {len(report.failures)} trials of {len(vs)} fail: {_said(first, low)}; {_place(placed, first, low)}")
@@ -468,13 +528,30 @@ def _place(placed: Placed, failure: dict, low: Pos) -> str:
     return f"in the build, {placed.out(tuple(a + c for a, c in zip(failure['pos'], low)))}" if failure.get("pos") else "place not given"
 
 
+def _tried() -> List[str]:
+    """The builds that passed, as marks: a script that runs again without its trial finds its own."""
+    try:
+        return json.loads((Path(home()) / "circuits" / "tried.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def _write_down(mark: str) -> None:
+    path = Path(home()) / "circuits" / "tried.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([*(m for m in _tried() if m != mark), mark][-500:]), encoding="utf-8")
+
+
 def notes(b: Build) -> List[str]:
     """What finish() says of the mechanisms: whom to credit, and whether each was tried as it stands."""
     out, final = [], None
     for placed in getattr(b, "circuits", ()):
         m = placed.mechanism
         out += [f"credit to give with the build: {c}" for c in m.credits]
+        if placed.draft:
+            out.append(f"{m.name} is a draft: there is no redstone in it. Set it again without draft=True before you deliver")
+            continue
         final = final or finalize(b)
-        if placed.tried is None or placed.tried != _mark(_around(final, placed, 2)):
+        if _mark(_around(final, placed, 2)) not in (placed.tried, *_tried()):
             out.append(f"{m.name} was tested alone, not yet in this build as it stands: circuits.trial(b) does it in the real game")
     return list(dict.fromkeys(out))

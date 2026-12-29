@@ -195,7 +195,7 @@ How to use it all: [nature.md](nature.md).
 `nature.bush(b, x, y, z, size=1, seed=0, kind='oak', shade=True)` — kind: any leaves; darker ones below unless `shade=False`.
 `nature.canopy(b, cx, cy, cz, r, kind='oak', seed=0, flat=0.7)` — a noisy leaf crown centred on a point (for big custom trees); grows only into air.
 `nature.rock(b, cx, cy, cz, size, seed=0, palette=None)`
-`nature.terrain(b, x0, z0, x1, z1, base_y, amplitude, scale=24.0, seed=0, surface='grass_block', under='dirt', depth=3, fill='stone', heightmap=None)` — returns `ground`, a dict `{(x, z): surface_y}` that `path`, `pond` and `place_along` use.
+`nature.terrain(b, x0, z0, x1, z1, base_y, amplitude, scale=24.0, seed=0, surface='grass_block', under='dirt', depth=3, fill='stone', heightmap=None)` — returns `ground`, a dict `{(x, z): surface_y}` that `path`, `pond` and `place_along` use. `heightmap(x, z)` gives the height itself, `base_y` is not added to it.
 `nature.crag(cx, cz, r, height, reach=14.0, ledges=3, seed=0)` — a `heightmap` for `terrain`: a rocky hill with a flat top of radius `r`, falling to 0 in cliffs and ledges.
 
 `nature.cascade(b, ground, points_xz, width=3, rock=None, gully=4, seed=0)` — a stream that falls from ledge to ledge down the terrain, in its gully; returns the wet cells. Shape the cliffs in the heightmap first. It stops at the lake it meets.
@@ -304,7 +304,8 @@ Circuits that another skill, `redstone`, tested in the real game; the finished b
 `circuits.load(name)` — a `Mechanism` of its library: `ports`, `credits`, `scenario`, `box()`, `after(("press", "outside"))` (as the game leaves it after that gesture).
 `circuits.wrap(circuit, scenario=None, name='circuit', spam=None)` — a `Mechanism` from a circuit just made with its toolkit, `redkit`.
 `circuits.place(b, mechanism, x, y, z, port=None, facing='south', front='south', skin=None, hollow=True)` — set in the build, `port` at `(x, y, z)`. Returns `ports` in the build and `cells`; `machines.keep(b)` protects it.
-`circuits.hidden_door(b, x, y, z, facing='south', rock=None, lamp='ochre_froglight')` — a door three wide and three high that looks like the wall, with a button outside and one inside. Set as `machines.secret_door`, in a wall 15 wide, 11 high and 8 thick behind its face. `open()`, `close()`, `opening`, `outside`, `inside`.
+`circuits.hidden_door(b, x, y, z, facing='south', rock=None, lamp='ochre_froglight', draft=False)` — a door three wide and three high that looks like the wall, with a button outside and one inside. Set as `machines.secret_door`, in a wall 15 wide, 11 high and 8 thick behind its face. `open()`, `close()`, `opening`, `outside`, `inside`. `draft=True`: the look alone, without redstone nor lab.
+`circuits.watch(machine)` — a `secret_door`, `secret_stairs` or `hidden_stairs` takes part in the trial too; call it when the walls are painted and the machine shut.
 `circuits.trial(b, margin=2)` — every mechanism tried again in the real game, in the finished build; `.ok`, and `print()` says where something goes wrong. Some minutes.
 
 ## Sound and light (`from mcbuild import signals`)

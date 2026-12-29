@@ -86,7 +86,7 @@ def build(main=(0, 0, 20, 9), wing=(11, 0, 20, 19), storeys=2, palette=None, tow
         for s in range(storeys):                                     # a way through both walls on each floor
             y = 2 if s == 0 else 3 + 5 * s
             b.fill(tx, y, main[3] - 1, tx, y + 1, tz - 3, "air")
-            b.fill(tx, y - 1, main[3] - 1, tx, y - 1, tz - 2, p["floor"])
+            b.fill(tx, y - 1, main[3] - 1, tx, y - 1, tz - (3 if s else 2), p["floor"])      # upstairs, up to the last step and no further
             b.fill(tx, y + 2, main[3], tx, y + 2, tz - 3, f"{wood}_planks")
             keep.add((tx, main[3] - 2))
         for y in range(5, eaves + 2, 4):

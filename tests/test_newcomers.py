@@ -119,6 +119,7 @@ class DocTests(unittest.TestCase):
         self.assertIn("photos.Shoot.wall(", out)
         self.assertIn("build: leaves out", out)
         self.assertNotEqual(said("doc", "photos.Shoot.nope")[0], 0)
+        self.assertIn("interiors.ROOMS = ('living'", said("doc", "interiors.ROOMS")[1])
 
     def test_a_near_name(self):
         _, out, err = said("doc", "elements.stairs")

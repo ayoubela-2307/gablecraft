@@ -18,7 +18,7 @@ variable changes it). Never create a folder per build or write into the user's p
 
 To write elsewhere (a test, a trial), set `GABLECRAFT_DIR` **and** `GABLECRAFT_GAME=none` at the top of the script itself, before
 importing `mcbuild`: variables set in one shell command are gone in the next, and the build would land in the user's game. What is remembered about the user
-is not read there either: set `GABLECRAFT_PACK` to their textures if the renders matter.
+is not read there either: set `GABLECRAFT_PACK` to their textures if the renders matter, and pass `version=` to `finish` (both are in `~/Gablecraft/settings.json`).
 
 ```text
 ~/Gablecraft/

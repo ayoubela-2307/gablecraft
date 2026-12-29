@@ -6,6 +6,8 @@ still works when the build is finished. Functions: [api.md](api.md), section "Ma
 **Wider than two blocks, or something else than a door, stairs and lights?** The skill Circuit Lab designs and tests any circuit: [circuit-lab.md](circuit-lab.md) sets its mechanisms in
 a build and tries the finished build in the real game.
 
+With Circuit Lab, `circuits.watch(door)` then `circuits.trial(b)` also play the secret doors and stairs of this page in the finished build.
+
 **A machine works only as it was tested.** A lantern hung between two pistons, a tuft of grass, a painted wall or a missing block of air, and
 it stops. Three habits follow:
 

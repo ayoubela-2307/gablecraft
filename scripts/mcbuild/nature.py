@@ -235,7 +235,7 @@ def fallen_log(b: Build, x: int, y: int, z: int, kind: str = "oak", length: Opti
 def terrain(b: Build, x0, z0, x1, z1, base_y: int, amplitude: float, scale: float = 24.0, seed: int = 0,
             surface="grass_block", under="dirt", depth: int = 3, fill="stone",
             heightmap=None) -> Dict[Tuple[int, int], int]:
-    """Ground from fractal noise (or heightmap(x, z) -> y). Returns {(x, z): surface y}."""
+    """Ground from fractal noise, around base_y. Returns {(x, z): surface y}. heightmap(x, z), if given, is the height itself: base_y is not added to it."""
     top_fn, under_fn, fill_fn = resolve(surface), resolve(under), resolve(fill)
     ground = {}
     for x in range(min(x0, x1), max(x0, x1) + 1):

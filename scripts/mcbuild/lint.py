@@ -343,6 +343,12 @@ def _steps(blocks) -> List[Issue]:
     return out
 
 
+def _opened(build, blocks) -> dict:
+    """The build with its secret ways open: what is behind them can be reached."""
+    ways = {p: s for m in getattr(build, "machines", ()) for p, s in getattr(m, "open", {}).items()}
+    return {p: s for p, s in {**blocks, **ways}.items() if s != AIR} if ways else blocks
+
+
 def _unreachable(blocks, kind) -> List[Issue]:
     """Doors that nobody can get to on foot from outside: no stairs, furniture in the way..."""
     doors = [(p, s) for p, s in blocks.items() if block_id(s).endswith("_door") and "half=lower" in s and s.find("iron") < 0]
@@ -560,7 +566,7 @@ def lint(build: Build, pack=None) -> List[Issue]:
     min_y = min(p[1] for p in blocks)
     issues = (_flat_walls(blocks, kind) + _flat_roofs(blocks, kind, min_y)
               + _floating(blocks, min_y) + _unknown(blocks, pack)
-              + _log_infill(blocks) + _doors(blocks, kind) + _hidden_doorways(blocks, kind) + _unreachable(blocks, kind) + _steps(blocks) + _door_gaps(blocks) + _blind_windows(blocks, kind) + _dark(build)
+              + _log_infill(blocks) + _doors(blocks, kind) + _hidden_doorways(blocks, kind) + _unreachable(_opened(build, blocks), kind) + _steps(blocks) + _door_gaps(blocks) + _blind_windows(blocks, kind) + _dark(build)
               + [Issue(*t) for t in troubles(build)] + _machines(build) + _contrast(build, pack))
     return sorted(issues, key=lambda i: (i.kind, i.where))
 
