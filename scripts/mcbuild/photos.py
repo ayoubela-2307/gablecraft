@@ -193,6 +193,25 @@ def ruler(path: str, out: str, box=None, width: int = 1000) -> str:
     return pic.save(out)
 
 
+def lens(path: str, corners, across: int, down: int, out: Optional[str] = None, only: Sequence[str] = (), sure: Optional[Dict[str, tuple]] = None, side: str = "south",
+         pack=None) -> "Lens":
+    """The magnifier: what is this wall made of? Frame a few bare blocks of ONE material, away from lamps, signs and corners: their (left, top, right, bottom) or,
+    seen at an angle, their four corners from the top left one, clockwise, as shares read on `ruler`; across, down: how many blocks that makes (4 to 20 in all is best).
+    The blocks are laid over each other, and every texture is made as soft and as grey as the picture before it is compared: the pattern decides, not the colour alone.
+    `print()` the answer; `.best`, `.names(3)`, `.sure`, and `.question()` for the user when two are too close. out: a sheet to judge with your own eyes.
+    sure: {block: (corners, across, down)}, a block you know in the same light (torches, night, shaders). only: words the names must contain. side="up" for a floor.
+    pack: the textures of the video, when they are not the game's."""
+    from . import lens as _lens
+    from .render.textures import TextureChain, default_pack
+    sheet = _load(path)
+    pile = _lens.Pile(_lens.looks(sheet, corners, across, down))
+    known = [(_lens.Pile(_lens.looks(sheet, *where)), block) for block, where in (sure or {}).items()]
+    r = _lens.Lens(_lens.rank(pile, side, TextureChain(pack), pack or default_pack(), only, known), pile)
+    if out:
+        r.sheet(out)
+    return r
+
+
 def picture(build: Build, camera: Camera, out: str, width: int = 640, pack=None, sky=(200, 215, 230)) -> str:
     """The build as a camera sees it, in perspective."""
     from .render.shot import shot
@@ -831,13 +850,9 @@ class Shoot:
             rows.reverse()
         return Cells(found, columns, rows, apart)
 
-    def blocks(self, side: str, at: float, across, heights, build: Optional[Build] = None, only: Sequence[str] = (), pack=None) -> "Named":
-        """Screenshots only: the wall read block by block, each named by its texture, whatever the light. `print()` it; `.at(across, y)` is the block, `.doubts()` the cells to
-        look at yourself. only: words the names must contain. Full blocks, doors, open trapdoors and glass are known; a stair or a fence is not: it gets the block it looks like.
-        A pack of textures of the player: pack=."""
+    def _looks(self, side, start, u, v, w, h, across, heights, build, only_cells=None) -> Dict[str, dict]:
+        """{photo: {(across, y): what it shows of that block}}, each block on the photo that shows it best."""
         from . import texels
-        from .render.textures import TextureChain, default_pack
-        chain, (start, u, v, w, h) = TextureChain(pack), self._plane(side, at, across, heights)
         n, size = _AWAY[side], texels.N + texels.N // 2
         shots = self._views(start, u, v, n)
         if not shots:
@@ -847,8 +862,10 @@ class Shoot:
             for j in range(int(h)):
                 column = round(min(across)) + i if side in ("south", "west", "up") else round(max(across)) - i - 1
                 row = round(min(heights)) + j if side == "up" else round(max(heights)) - j - 1
+                if only_cells is not None and (column, row) not in only_cells:
+                    continue
                 for p in shots:
-                    pic, inside = [], 0
+                    pic = []
                     ends = [p.camera.see(tuple(start[t] + u[t] * (i + a) / w + v[t] * (j + b) / h for t in range(3))) for a, b in ((0, 0), (1, 0), (0, 1), (1, 1))]
                     if any(e is None for e in ends):
                         continue
@@ -871,6 +888,38 @@ class Shoot:
                     if look.known:
                         looks.setdefault(p.name, {})[(column, row)] = look
                         break
+        return looks
+
+    def lens(self, side: str, at: float, cells: Sequence[Tuple[int, int]], out: Optional[str] = None, build: Optional[Build] = None, only: Sequence[str] = (),
+             sure: Optional[Dict[str, Sequence[Tuple[int, int]]]] = None, pack=None) -> "Lens":
+        """One material of a wall under the magnifier (see `photos.lens`): cells [(across, y), ...] that your eyes say are the same block, 4 to 20 of them,
+        bare, away from lamps and corners. sure: {block: cells} you know on the same wall, for the colour of the light."""
+        from . import lens as _lens
+        from .render.textures import TextureChain, default_pack
+
+        def pile(some):
+            some = {tuple(c) for c in some}
+            if not some:
+                raise ValueError("cells: [(across, y), ...]")
+            across, heights = (min(c[0] for c in some), max(c[0] for c in some) + 1), (min(c[1] for c in some), max(c[1] for c in some) + 1)
+            found = self._looks(side, *self._plane(side, at, across, heights), across, heights, build, some)
+            if not found:
+                raise ValueError("no photo shows these blocks closely enough")
+            return _lens.Pile(list(max(found.values(), key=len).values()))       # one photo: each has its own light
+        got = pile(cells)
+        r = _lens.Lens(_lens.rank(got, side, TextureChain(pack), pack or default_pack(), only, [(pile(c), b) for b, c in (sure or {}).items()]), got)
+        if out:
+            r.sheet(out)
+        return r
+
+    def blocks(self, side: str, at: float, across, heights, build: Optional[Build] = None, only: Sequence[str] = (), pack=None) -> "Named":
+        """Screenshots only: the wall read block by block, each named by its texture, whatever the light. `print()` it; `.at(across, y)` is the block, `.doubts()` the cells to
+        look at yourself. only: words the names must contain. Full blocks, doors, open trapdoors and glass are known; a stair or a fence is not: it gets the block it looks like.
+        A pack of textures of the player: pack=."""
+        from . import texels
+        from .render.textures import TextureChain, default_pack
+        chain, (start, u, v, w, h) = TextureChain(pack), self._plane(side, at, across, heights)
+        looks = self._looks(side, start, u, v, w, h, across, heights, build)
         if not looks:
             raise ValueError("no photo shows this side closely enough")
         known, found = texels.faces(side, chain, pack or default_pack(), only), {}

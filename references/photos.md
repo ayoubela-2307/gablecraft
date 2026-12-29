@@ -67,7 +67,27 @@ Often what the user has: images of a tour or a timelapse, of a build that is not
   .6 where the blocks are whole, feet of the posts 10 pixels off while the rest is right. Mark posts with posts and panels with panels (`"-1*back"`, a size of its own), or try a few depths and keep the one with whole heights.
 - **Storeys that jut out hide what is under them.** If the build seen from the camera hides a row that the image shows, the overhang starts one block higher, or is less deep.
 - Inside: one image per room is enough to furnish it in the same spirit; say that it is not measured.
-- **Names on a video are a first draft:** compared with the real build, the walls were in the right place to the block, but only two bare blocks out of three had the right name. Go through the wall with your eyes, with `trial` below.
+- **Names on a video are a first draft:** compared with the real build, the walls were in the right place to the block, but only two bare blocks out of three had the right name. Put each material under the magnifier (`lens`, next), then the small things with `trial`, below.
+
+### The magnifier: what is this wall made of?
+
+**Do this for every material before building with it.** The shape comes out right; wrong blocks are what the user sees at once. `lens` lays a few blocks of one material over each other,
+makes every texture of the game as soft and as grey as the picture, and compares the patterns:
+
+```python
+# no-run
+r = photos.lens("f1.png", [(.31, .22), (.42, .24), (.42, .39), (.31, .38)], 5, 4, out="lens.png"); print(r)   # four corners, 5 blocks across, 4 down
+r = s.lens("south", 9, [(x, y) for x in range(2, 7) for y in (1, 2, 3)], out="lens.png")                    # the same with a Shoot that is solved
+r.best, r.names(3), r.sure, r.question()
+```
+
+- **Frame bare blocks of one material only,** 4 to 20 of them, away from lamps, signs, corners and what stands in front; read the corners on `ruler`, zoomed, and count the blocks. No camera to solve: one image is enough.
+- **Always open the sheet.** Top left is what the picture shows, three by three blocks; then ten blocks, above as this picture would show them, below as the game draws them. If the first square is a jumble
+  (two materials, a post, bricks that do not meet), the frame or the count is wrong: take another place. If it is clean, your eye and the list usually agree.
+- **`r.sure`:** the pattern fits and nothing else comes near. When it is False, look at the sheet; when two still look the same, ask the user `r.question()`, once, for all the doubtful materials together.
+- `sure={"stone_bricks": (corners, 5, 2)}` (or cells, with a Shoot): a block you know in the same light. Use it at night, by torches, with shaders. `only=("deepslate", "tuff")` between the members of a family. `side="up"` for a floor.
+- On clean places of a real video it found nine materials out of ten, where `blocks` alone, cell by cell, found three. Under 7 pixels per block it refuses: find a closer image.
+- **When `blocks` and `lens` disagree, believe `lens`:** read the wall with `blocks` to see where each material starts and ends, then name each material with `lens`.
 
 ### A huge interior in a video
 
@@ -78,9 +98,10 @@ Halls and storage rooms are too big to mark block by block. Measure the rhythm, 
 3. **Lay the planes flat** with that camera: the floor gives the plan, a wall gives the heights. Rule a line every 5 blocks and read the sizes. What stands in front of the plane looks too big: divide by the distance.
 4. **Read the period:** shelves every 7 blocks, storeys every 6, bays every 25. A period that is not a whole number means that the scale is wrong.
 5. **Check with the same camera:** render the build from the place of each frame, side by side. Two or three rounds correct the depth of pillars, galleries and floors better than more measuring.
-6. **Name every material by its pattern, not its colour,** and do it before building: for each one, zoom on the sharpest frame (the highest quality the video has) and put 10 candidate textures beside it, repeated 3 by 3. Brightness settings and warm lamps turn grey deepslate into greenish tuff: the grain (flat lenses, diagonal streaks, bricks, a line round each block) does not change.
-   A builder keeps to a family: once one wall is deepslate, expect its bricks and polished form around it. A smooth floor with no line between blocks and a thin dark edge is **carpet**; a pale line with dark edges is **polished basalt** laid along it.
-   Then compare again in close-up, material by material (`shot(..., box=...)` draws a part of the picture): a whole view hides wrong blocks, and the user sees them at once.
+6. **Name every material by its pattern, not its colour,** and do it before building: `photos.lens` on the sharpest frame (the highest quality the video has), one call for each. Brightness settings and warm lamps turn
+   grey deepslate into greenish tuff: the grain (flat lenses, diagonal streaks, bricks, a line round each block) does not change. The same grey may be another block in the next room: look again there.
+   A builder keeps to a family: once one wall is deepslate, expect its bricks and polished form around it. A smooth floor with no line between blocks and a thin dark edge is **carpet**; a pale line with dark edges is
+   **polished basalt** laid along it. Then compare again in close-up, material by material (`shot(..., box=...)` draws a part of the picture): a whole view hides wrong blocks, and the user sees them at once.
 7. **Stop where the video stops:** leave the far end open, and say how many bays you repeated.
 
 ### Relief: what builders put on a wall

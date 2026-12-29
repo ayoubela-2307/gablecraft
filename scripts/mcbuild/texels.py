@@ -98,7 +98,7 @@ class _Face:
     """A texture ready to be compared: its mean colour, and its light as a share of the mean, coarse and fine."""
 
     def __init__(self, name, pic):
-        self.name = name
+        self.name, self.pic = name, pic
         self.mean = tuple(sum(v[i] for v in pic if v) / sum(1 for v in pic if v) for i in range(3))
         self.whole = all(pic)
         m = max(2.0, _light(self.mean))

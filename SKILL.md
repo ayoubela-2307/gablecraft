@@ -168,7 +168,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - Terraforming, changing land that is already there (hills, mountains, islands, canyons, caves, arches, cliffs, waterfalls, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
 - Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, lights that flash for ever, an alarm, a noise machine, what keeps them working): [references/machines.md](references/machines.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
-- **Building after screenshots of Minecraft or photos** (one or several angles, each block named by its texture, first only what they show, then the holes filled on request), a logo in blocks: [references/photos.md](references/photos.md) (`references/photos.md`)
+- **Building after screenshots of Minecraft or photos** (one or several angles, each block named by its texture, a magnifier for each material, first only what they show, then the holes filled on request), a logo in blocks: [references/photos.md](references/photos.md) (`references/photos.md`)
 - Learning from real schematics: [references/studying-builds.md](references/studying-builds.md)
 
 **Styles** (palette, shapes, proportions, signature details, what to avoid; each has a

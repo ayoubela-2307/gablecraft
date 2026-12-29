@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0 (2026-12-29)
+
+- **A magnifier for materials:** `photos.lens` (or `Shoot.lens`) says which block a wall of a picture is made of. It lays a few blocks over each other, makes every texture as soft and grey as the picture,
+  and compares the patterns; it draws a sheet to judge by eye, and says when to ask the user. On clean places of a real video it named nine materials out of ten, where reading cell by cell named three.
+
 ## 0.25.0 (2026-12-27)
 
 - **Screenshots of Minecraft into a build:** `Shoot(game=70)` knows the lens of the game, up to Quake Pro, `stand` takes the numbers of F3, `blocks` names every block of a wall by its texture, by day,

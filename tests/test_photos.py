@@ -183,7 +183,7 @@ class GameTests(unittest.TestCase):
             self.assertAlmostEqual(s.sizes[k], v, delta=0.3, msg=k)
         self.assertEqual({k: s.snap()[k] for k in TRUE}, TRUE)
         self.assertIn("field of view", s.report())
-        self.assertRaises(ValueError, photos.Shoot, CORNERS, {"w": 15}, "w", "vidéo")
+        self.assertRaises(ValueError, photos.Shoot, CORNERS, {"w": 15}, "w", "film")
 
     def test_the_black_bars_of_a_player_are_cut(self):
         w, h, px = 120, 90, bytearray()

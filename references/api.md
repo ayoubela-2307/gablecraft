@@ -392,6 +392,7 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 `photos.ruler(path, out, box=None, width=1000)` — the photo, or a part of it, under a ruled grid to read marks on.
 `photos.frame(path, out, box=None)` — the image of a video without the black bars of the player.
 `photos.picture(build, camera, out, width=640, pack=None, sky=(200, 215, 230))` — the build in perspective; `camera.Camera(yaw, pitch, roll, zoom, at, tall)`.
+`photos.lens(path, corners, across, down, out=None, only=(), sure=None, side='south', pack=None)` — the magnifier: which block a few blocks of one material are; `.best`, `.names(3)`, `.sure`, `.question()`, and a sheet to look at.
 `photos.match(rgb, n=5, kinds=(), pack=None)` — the building blocks nearest to a colour; `kinds=("planks", "log")`.
 `photos.mural(path, width, kinds=('concrete', 'wool', 'terracotta'), flat=False, pack=None)` — a drawing or a logo in blocks.
 `photos.Shoot(corners, sizes, fixed, game=None)` — several photos of one building; `game=70`: screenshots of Minecraft with this field of view, `game=True`: not known, `game="video"`: another one in each image.
@@ -406,6 +407,7 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 - `snap(**sizes)`: whole blocks; `place(corner)`: where a corner is; `spot(marks, **plane)`: where something seen on two photos is, or on one with `z=9`.
 - `wall(side, at, across, heights, out, scale=24, ruler=True, build=None)`, `slope(start, along, up, out)`: a wall or a roof put straight.
 - `cells(side, at, across, heights, build=None, apart=9)`: the same in letters: `print()` it, `.at(across, y)`, `.blocks(letter, n, kinds)`.
+- `lens(side, at, cells, out=None, build=None, only=(), sure=None, pack=None)`: the magnifier on blocks of a wall, `cells=[(across, y), ...]`.
 - `trial(name, cells, options, build=None, out=None, width=260, pack=None)`: several blocks drawn in the same place of a photo, `[(difference, option), ...]`; `out`: the picture to choose from.
 - `colour(name, spot)`, `white(name, spot, white=225)`: a colour, and the light of the hour taken out.
 - `compare(build, out=None, width=480, pack=None, apart=24)`: `score`, `notes`, `image`.
