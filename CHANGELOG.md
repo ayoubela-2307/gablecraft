@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0 (2026-12-30)
+
+- **A film of the build**, from the 3D editor: a button, and a video comes out where the build rises block by block while the camera goes round. Wide, square or tall for phones, 5 to 30 seconds, with a few words on it
+  if you like. The land, the cliffs and the lakes are there from the start. It is an MP4, made on your computer by the browser and kept in `films/`. Claude makes one with `mcbuild live film`.
+- In the 3D editor, iron bars and other thin blocks no longer vanish when seen from afar.
+
 ## 0.30.0 (2026-12-29)
 
 Two Claudes who only had the skills built a tavern with a hidden door 3x3 and a wizard tower with stairs that come out of the wall. Both worked in the real game. This is what they stumbled on.

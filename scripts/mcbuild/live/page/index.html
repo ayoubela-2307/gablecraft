@@ -19,6 +19,7 @@
   <span class="gap"></span>
   <button id="undo" data-tip="undo"><svg viewBox="0 0 16 16"><path d="M6 3 2.5 6.5 6 10M3 6.5h6a4 4 0 0 1 0 8H7"/></svg></button>
   <button id="redo" data-tip="redo"><svg viewBox="0 0 16 16"><path d="m10 3 3.5 3.5L10 10M13 6.5H7a4 4 0 0 0 0 8h2"/></svg></button>
+  <button id="filmOpen" data-tip="film"><svg viewBox="0 0 16 16"><path d="M1.500 4h9v8h-9zM10.500 7l4-2v6l-4-2z"/></svg></button>
   <button id="save" class="main" data-text="save"></button>
   <button id="chatOpen"><svg viewBox="0 0 16 16"><path d="M2 3h12v8.500H7.500L4 14v-2.500H2zM5 6h6M5 8.500h4"/></svg></button>
 </header>
@@ -106,8 +107,30 @@
   <div id="list"></div>
 </dialog>
 
+<dialog id="filming" aria-labelledby="filmTitle">
+  <div class="top">
+    <h2 id="filmTitle" data-text="filmTitle"></h2>
+    <button id="filmClose" data-text="close"></button>
+  </div>
+  <div id="filmStage"></div>
+  <form id="filmForm">
+    <fieldset id="filmShapes"><legend data-text="filmShape"></legend>
+      <label><input type="radio" name="shape" value="wide" checked><span data-text="wide"></span></label>
+      <label><input type="radio" name="shape" value="square"><span data-text="square"></span></label>
+      <label><input type="radio" name="shape" value="tall"><span data-text="tall"></span></label>
+    </fieldset>
+    <label class="line"><span data-text="filmText"></span><input id="filmText" type="text" maxlength="120" autocomplete="off"></label>
+    <label class="line"><span data-text="filmLength"></span><input id="filmLength" type="range" min="5" max="30" value="10"><output id="filmSeconds"></output></label>
+    <label class="tick"><input id="filmTurn" type="checkbox" checked><span data-text="filmTurn"></span></label>
+    <button class="main" data-text="filmGo"></button>
+  </form>
+  <div id="filmWork" hidden><progress id="filmDone" max="1" value="0"></progress><button id="filmStop" data-text="filmStop"></button></div>
+  <div id="filmResult" hidden><p id="filmPath"></p><a id="filmGet" class="button main" data-text="filmGet"></a><button id="filmAgain" data-text="filmAgain"></button></div>
+</dialog>
+
 <div id="toast" role="alert"></div>
 <script src="/scene.js"></script>
+<script src="/film.js"></script>
 <script src="/chat.js"></script>
 <script src="/app.js"></script>
 </body>

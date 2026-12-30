@@ -132,7 +132,8 @@ print(s.push("stone bricks here"))
    **They leave notes on places** ("to change…", "I like it"): `live status` lists them; do the changes, then `live done 3 "what you did"`.
 5. **The page has a chat** that shows this session. Run `live wait` in the background after `live open`: it ends when the
    user writes there. Answer as usual in the session, then run it again.
-6. `live save` when they ask, `live stop` at the end.
+6. **A video of the build going up**, for TikTok, Shorts or a post: the camera button of the page, or `live film --shape tall`.
+7. `live save` when they ask, `live stop` at the end.
 
 ## Subagent mode
 
@@ -241,7 +242,7 @@ python "<skill dir>/scripts/mcbuild" new     wings tavern.py              # a sc
 python "<skill dir>/scripts/mcbuild" setup   [--pack P] [--formats F] [--version V] [--game-folder D]
 python "<skill dir>/scripts/mcbuild" share   my_build.py --name "Water mill" --notes notes.md [--author NAME]
 python "<skill dir>/scripts/mcbuild" report  "title" --what "..." [--steps CODE] [--expected "..."]
-python "<skill dir>/scripts/mcbuild" live    open FILE | status | wait | done N "..." | say TEXT | save | undo | stop
+python "<skill dir>/scripts/mcbuild" live    open FILE | status | wait | done N "..." | say TEXT | film [--shape tall] [--text T] | save | undo | stop
 ```
 
 Use `formats.load(path)` to open a user's existing file, change it with the toolkit, and save it again.

@@ -122,6 +122,8 @@ blocks for you, and you adjust its selection with arrows before saying what to d
 the build, so you never leave the page; hide it when you want room. Undo, redo and
 saving are there too, and your original file is never overwritten. Everything stays on your computer.
 
+**Film it:** one button makes a video of the build going up block by block, wide, square or tall for phones.
+
 ### Hide a door
 
 Ask for a secret base and its door disappears in the rock: a press on a button and four blocks of the cliff slide apart, another press and

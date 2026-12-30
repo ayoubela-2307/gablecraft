@@ -12,12 +12,13 @@ from urllib.parse import parse_qs, urlsplit
 from ..render.textures import TextureChain
 from ..versions import block_names, block_version
 from .chat import Chat
+from .films import Films
 from .session import Session
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page")
 PAGES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
          "/scene.js": ("scene.js", "text/javascript"), "/chat.js": ("chat.js", "text/javascript"),
-         "/style.css": ("style.css", "text/css")}
+         "/film.js": ("film.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 HIDDEN = {"air", "cave_air", "void_air", "moving_piston", "piston_head", "end_portal", "end_gateway", "nether_portal",
           "bubble_column", "fire", "soul_fire", "redstone_wire", "tripwire", "barrier", "light", "structure_void"}
 DEFAULT_PORT = 8377
@@ -55,6 +56,7 @@ class LiveServer(ThreadingHTTPServer):
         self.listeners = 0
         self.last_use = time.time()
         self.chat = Chat(self._tell)
+        self.films = Films()
 
     def _tell(self, event: dict) -> None:
         with self.session.lock:
@@ -196,6 +198,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "only the page on this computer may change the build"})
         if self.path != "/api/wait":                 # Claude listening is not somebody at work
             self.server.last_use = time.time()
+        if urlsplit(self.path).path == "/api/film":  # the video itself, not JSON
+            number = parse_qs(urlsplit(self.path).query).get("id", [None])[-1]
+            try:
+                return self._send(200, {"path": self.server.films.keep(raw, self.server.session.build.name or "build", number)})
+            except (ValueError, OSError) as e:
+                return self._send(400, {"error": str(e)})
         action = getattr(self, "post_" + self.path[5:], None) if self.path.startswith("/api/") else None
         if action is None:
             return self._send(404, {"error": "nothing here"})
@@ -247,6 +255,22 @@ class Handler(BaseHTTPRequestHandler):
     def post_say(self, session, ask, author):
         chat = self.server.chat
         return chat.answer(ask["text"]) if author == "claude" else chat.say(ask["text"], session.selection)
+
+    def post_film_ask(self, session, ask, author):
+        film = self.server.films.ask(ask, start=bool(self.server.listeners))
+        if film["id"] is None:                       # no page yet
+            return {"id": None}
+        self.server._tell({"type": "film", **film})
+        return {"id": film["id"]}
+
+    def post_film_take(self, session, ask, author):
+        return {"yours": self.server.films.take(ask["id"])}
+
+    def post_film_state(self, session, ask, author):
+        self.server.films.tell(ask["id"], ask.get("done"), ask.get("error"))
+
+    def post_film_look(self, session, ask, author):
+        return {**self.server.films.look(ask["id"]), "watched": self.server.listeners > 0}
 
     def post_wait(self, session, ask, author):
         return self.server.chat.wait(str(ask["token"])[:64], ask.get("timeout", 10))

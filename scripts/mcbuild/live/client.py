@@ -15,6 +15,7 @@ from ..blockstate import AIR, normalize
 from ..build import Build
 
 SHOWN = 40                                           # cells listed before the rest is counted
+GONE = 10                                            # seconds without any page before a film is given up
 
 
 class NotRunning(Exception):
@@ -138,6 +139,32 @@ class Live:
             misses = 0
             if r["ready"] or r["taken"]:
                 return "message" if r["ready"] else "taken"
+
+    def film(self, shape: str = "wide", seconds: float = 10, text: str = "", turn: bool = True, timeout: float = 120) -> str:
+        """Have the page make a video of the build that rises block by block, and return its path (films/ of the shared
+        folder). shape: "wide", "square" or "tall" (phones); text: a few words shown on it; turn: go round the build, or
+        stay where the user looks from. The page must be open."""
+        wish, start = {"shape": shape, "seconds": seconds, "text": text, "turn": turn}, time.time()
+        while (number := self.ask("/api/film_ask", wish)["id"]) is None:     # a big build takes a while to show
+            if time.time() - start > min(45, timeout):
+                raise ValueError(f"nobody shows the build: open the page first ({self.url}), it draws the film")
+            time.sleep(0.5)
+        end, before, seen = time.time() + timeout, None, time.time()
+        while True:
+            film = self.ask("/api/film_look", {"id": number})
+            if film["path"]:
+                return film["path"]
+            if film["error"]:
+                raise ValueError(film["error"])
+            if film["watched"]:
+                seen = time.time()
+            elif time.time() - seen > GONE:
+                raise ValueError(f"the page was closed before the film was done: open {self.url} and ask again")
+            if before != (film["taken"], film["done"]):                      # it moves: go on waiting
+                before, end = (film["taken"], film["done"]), time.time() + timeout
+            if time.time() > end:
+                raise ValueError("the page did not finish the film: is it still open?")
+            time.sleep(0.4)
 
     def save(self, path: Optional[str] = None) -> dict:
         return self.ask("/api/save", {"path": path} if path else {})
@@ -306,6 +333,11 @@ def add_commands(sub) -> None:
     d = todo.add_parser("done", help="settle a note of the user: live done 3 \"raised by two blocks\"")
     d.add_argument("number", type=int)
     d.add_argument("answer", nargs="?", default="")
+    m = todo.add_parser("film", help="make a video of the build that rises block by block (the page must be open)")
+    m.add_argument("--shape", choices=("wide", "square", "tall"), default="wide")
+    m.add_argument("--seconds", type=float, default=10)
+    m.add_argument("--text", default="", help="a few words shown on the film")
+    m.add_argument("--still", action="store_true", help="stay where the user looks from instead of going round")
     todo.add_parser("undo", help="undo the last change")
     todo.add_parser("stop", help="save and close the session")
 
@@ -342,6 +374,8 @@ def run(args) -> None:
                    "taken": "another `live wait` already listens: nothing to do"}[why])
     elif args.todo == "done":
         live.settle(args.number, args.answer)
+    elif args.todo == "film":
+        print(live.film(shape=args.shape, seconds=args.seconds, text=args.text, turn=not args.still))
     elif args.todo == "say":
         live.say(args.text)
     elif args.todo == "status":

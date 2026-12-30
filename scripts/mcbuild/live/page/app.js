@@ -20,6 +20,9 @@ const T = {
   placed: (b, n) => `placed ${b}${n > 1 ? ` ×${n}` : ""}`, removed: (a, n) => `removed ${a}${n > 1 ? ` ×${n}` : ""}`,
   changed: (a, b, n) => a === b ? `turned ${a}${n > 1 ? ` ×${n}` : ""}` : `${a} → ${b}${n > 1 ? ` ×${n}` : ""}`,
   undone: n => `undid a change (${n})`, redone: n => `redid a change (${n})`, blocks: n => `${n} block${n > 1 ? "s" : ""}`,
+  film: "Film: a video of the build going up", filmTitle: "Film of the build", filmShape: "Shape", wide: "Wide 16:9", square: "Square 1:1", tall: "Tall 9:16", filmText: "Text (optional)", filmLength: "Length",
+  filmTurn: "Go round the build", filmGo: "Make the film", filmStop: "Stop", filmGet: "Download", filmAgain: "Make another", seconds: n => `${n} s`, filmWait: "Getting the build ready…", filmFor: p => `Claude is making a film of the build: ${p} %`,
+  filmKept: f => `Saved on this computer: ${f}`, noVideo: "This browser cannot make an MP4 video. Open the page in Chrome or Edge.", noBuild: "There is nothing to film yet.",
   more: "All blocks (E)", empty: "No block with that name.", savedTo: f => `Saved: ${f}`, losing: "Chest contents, signs and entities of this file are not kept in the saved copy. The original is untouched.",
   forward: "Forward (or arrow keys)", back: "Back", left: "Left", right: "Right", up: "Up (Space)", down: "Down (Shift)", 
   needs: v => `Minecraft ${v ?? "1.20.1"}+`, needsWhy: (v, blocks, plays) => v ? `This schematic needs Minecraft ${v} or later, because of: ${blocks.join(", ")}.${plays ? ` You play ${plays}.` : ""}` : "Every block of this schematic exists since 1.20.1.",
@@ -97,6 +100,7 @@ function listen() {
       if (e.by === "claude" && e.cells.length) toast(T.pointed(e.cells.length));
     }
     if (e.type === "pins") showPins(e.pins);
+    if (e.type === "film") filmFor(e);
     if (e.type === "chat") chat.add(e.entry);
     if (e.type === "chat-read") chat.read(e.ids);
     if (e.type === "chat-state") chat.set(e);
@@ -560,6 +564,91 @@ function listBlocks() {
   if (!found.length && names) { const p = document.createElement("p"); p.textContent = T.empty; box.append(p); }
 }
 
+// --- film of the build -----------------------------------------------------------------------
+let film = null, filmed = null, giveUp = false;
+
+const filmShows = part => { for (const id of ["filmForm", "filmWork", "filmResult"]) $(id).hidden = id !== part; };
+const filmOptions = () => ({shape: document.querySelector("#filmShapes input:checked").value, seconds: +$("filmLength").value, text: $("filmText").value.trim().replace(/\s+/g, " "), turn: $("filmTurn").checked});
+const filmTrouble = e => e.message === "no-video" ? T.noVideo : e.message === "empty" ? T.noBuild : e.message;
+
+async function keepFilm(data, id) {
+  const r = await fetch("/api/film" + (id ? "?id=" + id : ""), {method: "POST", headers: {"Content-Type": "video/mp4", "X-Gablecraft": "1"}, body: data});
+  const answer = await r.json();
+  if (!r.ok) throw new Error(answer.error);
+  return answer.path;
+}
+
+function openFilm() {
+  $("filming").showModal();
+  closeFilm(false);
+  filmShows("filmForm");
+  $("filmSeconds").textContent = T.seconds($("filmLength").value);
+  $("filmStage").textContent = T.filmWait;
+  setTimeout(() => {                           // let the window show first: a big build takes a moment
+    if (!$("filming").open) return;
+    try { film = new Film(scene, filmOptions()); $("filmStage").replaceChildren(film.canvas); film.still(); }
+    catch (e) { $("filmStage").textContent = filmTrouble(e); }
+  }, 40);
+}
+
+function closeFilm(all = true) {
+  giveUp = true;
+  film?.close();
+  film = null;
+  if (filmed) URL.revokeObjectURL(filmed);
+  filmed = null;
+  $("filmStage").replaceChildren();
+  if (all && $("filming").open) $("filming").close();
+}
+
+function filmChanged() {
+  $("filmSeconds").textContent = T.seconds($("filmLength").value);
+  film?.set(filmOptions());
+  film?.still();
+}
+
+async function makeFilm() {
+  if (!film) return;
+  const mine = film;
+  giveUp = false;
+  $("filmDone").value = 0;
+  filmShows("filmWork");
+  try {
+    const data = await mine.record(done => { $("filmDone").value = done; return !giveUp; });
+    if (!data) { if (film === mine) { filmShows("filmForm"); mine.still(); } return; }
+    const path = await keepFilm(data);
+    if (film !== mine) return;
+    filmed = URL.createObjectURL(new Blob([data], {type: "video/mp4"}));
+    const v = document.createElement("video");
+    Object.assign(v, {src: filmed, controls: true, loop: true, muted: true, autoplay: true, playsInline: true});
+    $("filmStage").replaceChildren(v);
+    $("filmPath").textContent = T.filmKept(path);
+    $("filmGet").href = filmed;
+    $("filmGet").download = path.split(/[\\/]/).pop();
+    filmShows("filmResult");
+  } catch (e) {
+    toast(filmTrouble(e), 6000);
+    if (film === mine) filmShows("filmForm");
+  }
+}
+
+/** Claude asked for a film: made behind the page, which stays free. */
+async function filmFor(e) {
+  const mine = await send("film_take", {id: e.id});
+  if (!mine?.yours) return;
+  let work = null, told = 0;
+  try {
+    work = new Film(scene, e);
+    const data = await work.record(done => {
+      if (performance.now() - told > 1000) { told = performance.now(); toast(T.filmFor(Math.round(done * 100))); ask("film_state", {id: e.id, done}).catch(() => {}); }
+    });
+    toast(T.filmKept(await keepFilm(data, e.id)), 6000);
+  } catch (x) {
+    toast(filmTrouble(x), 6000);
+    send("film_state", {id: e.id, error: filmTrouble(x)});
+  } finally { work?.close(); }
+}
+
 // --- movement keys on screen -----------------------------------------------------------------
 const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft"];
 const ARROWS = {ArrowUp: "KeyW", ArrowLeft: "KeyA", ArrowDown: "KeyS", ArrowRight: "KeyD"};
@@ -609,6 +698,13 @@ function wire() {
   $("undo").onclick = () => send("undo", {});
   $("redo").onclick = () => send("redo", {});
   $("save").onclick = () => send("save", {});
+  $("filmOpen").onclick = openFilm;
+  $("filmClose").onclick = () => closeFilm();
+  $("filming").onclose = () => closeFilm(false);
+  $("filmForm").oninput = filmChanged;
+  $("filmForm").onsubmit = e => { e.preventDefault(); makeFilm(); };
+  $("filmStop").onclick = () => { giveUp = true; };
+  $("filmAgain").onclick = () => { URL.revokeObjectURL(filmed); filmed = null; $("filmStage").replaceChildren(film.canvas); filmShows("filmForm"); film.still(); };
   $("toggle").onclick = () => $("side").classList.toggle("open");
   $("close").onclick = () => $("blocks").close();
   $("search").oninput = listBlocks;
@@ -620,7 +716,7 @@ function wire() {
   scene.ondouble = hit => { if (!hit || tool !== "select") return false; scene.focus([hit.pos]); return true; };
 
   addEventListener("keydown", e => {
-    if ($("blocks").open || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
+    if ($("blocks").open || $("filming").open || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       const go = {z: e.shiftKey ? "redo" : "undo", y: "redo", s: "save"}[k];

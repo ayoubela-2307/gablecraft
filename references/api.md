@@ -431,10 +431,10 @@ The method is in [photos.md](photos.md). Places are corners of blocks (numbers, 
 
 ## Live editor (`from mcbuild import live`)
 
-`live.connect()` — the running session (`mcbuild live open <file>` starts one). `.build`: the `Build` as it is now, to change with the toolkit; `.selection`: the cells the user selected; `.push(label)`: show your changes in the page, returns `{"seq", "count", "kept"}`; `.refresh()`: read the build again; `.select(cells)`: point at cells in the page; `.save(path=None)`; `.report(mark=True)`: selection and user changes as a dict.
+`live.connect()` — the running session (`mcbuild live open <file>` starts one). `.build`: the `Build` as it is now, to change with the toolkit; `.selection`: the cells the user selected; `.push(label)`: show your changes in the page, returns `{"seq", "count", "kept"}`; `.refresh()`: read the build again; `.select(cells)`: point at cells in the page; `.save(path=None)`; `.film(shape="wide", seconds=10, text="", turn=True)`: a video of the build that rises block by block, returns its path (the page must be open); `.report(mark=True)`: selection and user changes as a dict.
 `live.open_file(path, copy_to=None, port=None)` — open a schematic, starting the server when needed.
 
-Command line: `mcbuild live open FILE [--copy-to FOLDER]`, `status [--all] [--keep] [--json]`, `save [OUT]`, `undo`, `stop`.
+Command line: `mcbuild live open FILE [--copy-to FOLDER]`, `status [--all] [--keep] [--json]`, `film [--shape wide|square|tall] [--seconds N] [--text T] [--still]`, `save [OUT]`, `undo`, `stop`.
 
 ## Bug reports (`from mcbuild import report`)
 

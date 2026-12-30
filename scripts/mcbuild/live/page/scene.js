@@ -18,7 +18,9 @@ precision highp float; precision highp sampler2DArray;
 in vec3 vt; in vec4 vc; uniform sampler2DArray s; uniform float cutoff; out vec4 o;
 void main() {
   vec4 x = texture(s, vt);
-  if (x.a < cutoff) discard;
+  vec2 size = vec2(textureSize(s, 0)), u = dFdx(vt.xy) * size, v = dFdy(vt.xy) * size;
+  float far = max(0.0, 0.5 * log2(max(dot(u, u), dot(v, v))));      // from afar bars and leaves blur: without this they vanish
+  if (x.a * (1.0 + 0.5 * far) < cutoff) discard;
   float a = cutoff > 0.1 ? 1.0 : x.a;
   o = vec4(x.rgb * vc.rgb * vc.a * a, a);
 }`;
@@ -54,6 +56,7 @@ class Scene {
     gl.frontFace(gl.CW);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.yaw = -0.75; this.pitch = 0.5; this.dist = 40; this.target = [0, 0, 0];
+    this.fov = FOV;
     this.cut = Infinity;
     this.keys = new Set();
     this.speed = [0, 0, 0];                   // forward, right, up, in blocks per second
@@ -208,18 +211,20 @@ class Scene {
     c.mesh = null;
   }
 
+  /** The block of a cell as it is drawn: 0 where a layer is hidden. */
+  seen(x, y, z) { return y > this.cut ? 0 : this.get(x, y, z); }
+
   build(c) {
     this.free(c);
     if (!c.used) return;
-    const out = [{v: [], n: 0, i: []}, {v: [], n: 0, i: []}], [ox, oy, oz] = c.at, cut = this.cut;
-    const seen = (x, y, z) => y > cut ? 0 : this.get(x, y, z);
+    const out = [{v: [], n: 0, i: []}, {v: [], n: 0, i: []}], [ox, oy, oz] = c.at;
+    const seen = (x, y, z) => this.seen(x, y, z);
     const full = (x, y, z) => this.models[seen(x, y, z)].solid === 63 ? 1 : 0;
     const color = new Uint8Array(4), word = new Uint32Array(color.buffer);
     for (let i = 0; i < c.cells.length; i++) {
-      const id = c.cells[i];
+      if (!c.cells[i]) continue;
+      const x = ox + (i & 15), y = oy + (i >> 4 & 15), z = oz + (i >> 8), id = seen(x, y, z);
       if (!id) continue;
-      const x = ox + (i & 15), y = oy + (i >> 4 & 15), z = oz + (i >> 8);
-      if (y > cut) continue;
       const m = this.models[id];
       const drop = m.fluid && this.models[seen(x, y + 1, z)].join !== m.join;
       for (const [pos, uv, tex, tint, face, cull] of m.q) {
@@ -353,9 +358,15 @@ class Scene {
     return Math.abs(f[0]) > Math.abs(f[2]) ? (f[0] > 0 ? "east" : "west") : (f[2] > 0 ? "south" : "north");
   }
 
+  /** Size of the picture, in pixels. */
+  size() {
+    const el = this.canvas, ratio = Math.min(2, devicePixelRatio || 1);
+    return [Math.round(el.clientWidth * ratio), Math.round(el.clientHeight * ratio)];
+  }
+
   matrix() {
-    const {f, r, u, eye} = this.basis(), w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
-    const t = 1 / Math.tan(FOV / 2), a = t * h / w, near = Math.max(0.04, this.dist * 0.004), far = this.dist * 4 + 1200;
+    const {f, r, u, eye} = this.basis(), [w, h] = this.size().map(v => v || 1);
+    const t = 1 / Math.tan(this.fov / 2), a = t * h / w, near = Math.max(0.04, this.dist * 0.004), far = this.dist * 4 + 1200;
     const A = (far + near) / (near - far), B = 2 * far * near / (near - far), d = v => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]);
     const row = (v, k) => [v[0] * k, v[1] * k, v[2] * k, d(v) * k];
     const X = row(r, a), Y = row(u, t), D = row(f, 1);          // D: distance in front of the camera
@@ -526,7 +537,7 @@ class Scene {
     const gl = this.gl, el = this.canvas;
     const dt = this.before === undefined ? 1 / 60 : Math.max(0, Math.min(0.1, (now - this.before) / 1000));
     this.before = now;
-    const ratio = Math.min(2, devicePixelRatio || 1), w = Math.round(el.clientWidth * ratio), h = Math.round(el.clientHeight * ratio);
+    const [w, h] = this.size();
     if (!w || !h) return;
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
     const moving = this.walk(dt);
