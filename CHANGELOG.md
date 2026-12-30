@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.1 (2026-12-30)
+
+- **Films have the sky of the Nether** when the build stands on netherrack, nylium or soul sand: dark red, with the glow of lava behind the towers. A box in the window, or `--sky`, changes it.
+- Films: fewer stray dots left in the sky by the compression.
+- Gablecraft and Circuit Lab now live at [github.com/gablecraft](https://github.com/gablecraft). The old links lead there.
+
 ## 0.31.0 (2026-12-30)
 
 - **A film of the build**, from the 3D editor: a button, and a video comes out where the build rises block by block while the camera goes round. Wide, square or tall for phones, 5 to 30 seconds, with a few words on it
@@ -19,7 +25,7 @@ Two Claudes who only had the skills built a tavern with a hidden door 3x3 and a 
 
 ## 0.29.0 (2026-12-29)
 
-- **Works with [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab)**, the skill that tries redstone in the real game: `circuits.load` and `circuits.place` set its mechanisms in a build by one of their ports, with their contents and their
+- **Works with [Circuit Lab](https://github.com/gablecraft/circuit-lab)**, the skill that tries redstone in the real game: `circuits.load` and `circuits.place` set its mechanisms in a build by one of their ports, with their contents and their
   author, and `circuits.trial(b)` plays their trial again inside the finished build, walls, lamps and furniture included. It says where something disturbs them. Without Circuit Lab nothing changes.
 - **A hidden door three wide and three high**, `circuits.hidden_door`: each leaf wears the block of the wall it stands behind, a button on each side, set shut. It takes the door of SacredRedstone from the library of Circuit Lab.
 - `finish` names the authors to credit, and says which mechanism was not tried in the build as it stands.

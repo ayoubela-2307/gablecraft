@@ -5,6 +5,7 @@ import threading
 from typing import Optional
 
 SHAPES = ("wide", "square", "tall")
+SKIES = ("auto", "day", "nether")
 
 
 class Films:
@@ -14,9 +15,12 @@ class Films:
 
     def ask(self, ask: dict, start: bool = True) -> dict:
         """A request, checked: what the page needs to draw the film. Its id is None when it cannot start yet."""
+        sky = ask.get("sky", "auto")
         shape, seconds, text = ask.get("shape", "wide"), float(ask.get("seconds", 10)), " ".join(str(ask.get("text", "")).split())
         if shape not in SHAPES:
             raise ValueError(f"shape must be one of {', '.join(SHAPES)}")
+        if sky not in SKIES:
+            raise ValueError(f"sky must be one of {', '.join(SKIES)}")
         if not 4 <= seconds <= 60:
             raise ValueError("a film lasts 4 to 60 seconds")
         if len(text) > 120:
@@ -26,7 +30,7 @@ class Films:
             with self.lock:
                 n = len(self.asked) + 1
                 self.asked[n] = {"taken": False, "done": 0.0, "path": None, "error": None}
-        return {"id": n, "shape": shape, "seconds": seconds, "text": text, "turn": bool(ask.get("turn", True))}
+        return {"id": n, "shape": shape, "seconds": seconds, "text": text, "turn": bool(ask.get("turn", True)), "sky": sky}
 
     def _of(self, number) -> dict:
         found = self.asked.get(int(number))

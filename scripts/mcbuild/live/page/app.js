@@ -21,7 +21,7 @@ const T = {
   changed: (a, b, n) => a === b ? `turned ${a}${n > 1 ? ` ×${n}` : ""}` : `${a} → ${b}${n > 1 ? ` ×${n}` : ""}`,
   undone: n => `undid a change (${n})`, redone: n => `redid a change (${n})`, blocks: n => `${n} block${n > 1 ? "s" : ""}`,
   film: "Film: a video of the build going up", filmTitle: "Film of the build", filmShape: "Shape", wide: "Wide 16:9", square: "Square 1:1", tall: "Tall 9:16", filmText: "Text (optional)", filmLength: "Length",
-  filmTurn: "Go round the build", filmGo: "Make the film", filmStop: "Stop", filmGet: "Download", filmAgain: "Make another", seconds: n => `${n} s`, filmWait: "Getting the build ready…", filmFor: p => `Claude is making a film of the build: ${p} %`,
+  filmTurn: "Go round the build", filmNether: "Sky of the Nether", filmGo: "Make the film", filmStop: "Stop", filmGet: "Download", filmAgain: "Make another", seconds: n => `${n} s`, filmWait: "Getting the build ready…", filmFor: p => `Claude is making a film of the build: ${p} %`,
   filmKept: f => `Saved on this computer: ${f}`, noVideo: "This browser cannot make an MP4 video. Open the page in Chrome or Edge.", noBuild: "There is nothing to film yet.",
   more: "All blocks (E)", empty: "No block with that name.", savedTo: f => `Saved: ${f}`, losing: "Chest contents, signs and entities of this file are not kept in the saved copy. The original is untouched.",
   forward: "Forward (or arrow keys)", back: "Back", left: "Left", right: "Right", up: "Up (Space)", down: "Down (Shift)", 
@@ -568,7 +568,7 @@ function listBlocks() {
 let film = null, filmed = null, giveUp = false;
 
 const filmShows = part => { for (const id of ["filmForm", "filmWork", "filmResult"]) $(id).hidden = id !== part; };
-const filmOptions = () => ({shape: document.querySelector("#filmShapes input:checked").value, seconds: +$("filmLength").value, text: $("filmText").value.trim().replace(/\s+/g, " "), turn: $("filmTurn").checked});
+const filmOptions = () => ({shape: document.querySelector("#filmShapes input:checked").value, seconds: +$("filmLength").value, text: $("filmText").value.trim().replace(/\s+/g, " "), turn: $("filmTurn").checked, sky: $("filmNether").checked ? "nether" : "day"});
 const filmTrouble = e => e.message === "no-video" ? T.noVideo : e.message === "empty" ? T.noBuild : e.message;
 
 async function keepFilm(data, id) {
@@ -586,7 +586,7 @@ function openFilm() {
   $("filmStage").textContent = T.filmWait;
   setTimeout(() => {                           // let the window show first: a big build takes a moment
     if (!$("filming").open) return;
-    try { film = new Film(scene, filmOptions()); $("filmStage").replaceChildren(film.canvas); film.still(); }
+    try { film = new Film(scene, {...filmOptions(), sky: "auto"}); $("filmNether").checked = film.sky === "nether"; $("filmStage").replaceChildren(film.canvas); film.still(); }
     catch (e) { $("filmStage").textContent = filmTrouble(e); }
   }, 40);
 }

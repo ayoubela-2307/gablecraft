@@ -140,11 +140,12 @@ class Live:
             if r["ready"] or r["taken"]:
                 return "message" if r["ready"] else "taken"
 
-    def film(self, shape: str = "wide", seconds: float = 10, text: str = "", turn: bool = True, timeout: float = 120) -> str:
+    def film(self, shape: str = "wide", seconds: float = 10, text: str = "", turn: bool = True, timeout: float = 120,
+             sky: str = "auto") -> str:
         """Have the page make a video of the build that rises block by block, and return its path (films/ of the shared
         folder). shape: "wide", "square" or "tall" (phones); text: a few words shown on it; turn: go round the build, or
-        stay where the user looks from. The page must be open."""
-        wish, start = {"shape": shape, "seconds": seconds, "text": text, "turn": turn}, time.time()
+        stay where the user looks from; sky: "day" or "nether", by itself that of the build's land. The page must be open."""
+        wish, start = {"shape": shape, "seconds": seconds, "text": text, "turn": turn, "sky": sky}, time.time()
         while (number := self.ask("/api/film_ask", wish)["id"]) is None:     # a big build takes a while to show
             if time.time() - start > min(45, timeout):
                 raise ValueError(f"nobody shows the build: open the page first ({self.url}), it draws the film")
@@ -338,6 +339,7 @@ def add_commands(sub) -> None:
     m.add_argument("--seconds", type=float, default=10)
     m.add_argument("--text", default="", help="a few words shown on the film")
     m.add_argument("--still", action="store_true", help="stay where the user looks from instead of going round")
+    m.add_argument("--sky", choices=("auto", "day", "nether"), default="auto", help="auto: that of the Nether when the land is from there")
     todo.add_parser("undo", help="undo the last change")
     todo.add_parser("stop", help="save and close the session")
 
@@ -375,7 +377,7 @@ def run(args) -> None:
     elif args.todo == "done":
         live.settle(args.number, args.answer)
     elif args.todo == "film":
-        print(live.film(shape=args.shape, seconds=args.seconds, text=args.text, turn=not args.still))
+        print(live.film(shape=args.shape, seconds=args.seconds, text=args.text, turn=not args.still, sky=args.sky))
     elif args.todo == "say":
         live.say(args.text)
     elif args.todo == "status":

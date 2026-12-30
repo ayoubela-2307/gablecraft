@@ -11,7 +11,7 @@ import sys
 from datetime import date
 from urllib.parse import urlencode
 
-REPO_URL = "https://github.com/ayoubela-2307/gablecraft"
+REPO_URL = "https://github.com/gablecraft/gablecraft"
 FORM_URL = "https://tally.so/r/aOBRx2"       # the same report, for people with no GitHub account
 MAX_URL = 6500                      # browsers and GitHub refuse much longer links
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

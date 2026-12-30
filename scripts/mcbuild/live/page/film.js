@@ -115,6 +115,23 @@ function fitting(lo, hi, {yaw, pitch, fov, wide, turn}) {
 }
 
 // --- the picture -----------------------------------------------------------------------------
+const SKIES = {
+  day: [[0, "#7fabc9"], [0.62, "#c9dbe0"], [1, "#b4c2bd"]],
+  nether: [[0, "#35100f"], [0.38, "#c06a3c"], [0.6, "#d58a50"], [1, "#5e2016"]],
+};
+const HELL = /^(netherrack|(crimson|warped)_nylium|soul_sand|soul_soil)$/, EITHER = /^(lava|(smooth_)?basalt|blackstone|magma_block|gravel|nether_.*_ore)$/;
+
+/** The sky over blocks with these names: that of the Nether when their land is from there. */
+function skyOf(states) {
+  let there = 0, here = 0;
+  for (const s of states) {
+    const name = s.replace(/^minecraft:|\[.*$/g, "");
+    if (HELL.test(name)) there++;
+    else if (!EITHER.test(name) && (SOIL.test(name) || ROCK.test(name) || name === "water")) here++;
+  }
+  return there > here && there >= states.length * 0.05 ? "nether" : "day";
+}
+
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 /** Words on as few lines as fit in `most`, the lines about as long as each other. */
@@ -161,6 +178,7 @@ class FilmScene extends Scene {
     this.coming = [...cells.keys()].filter(k => when[k] >= 0).sort((a, b) => when[a] - when[b]).map(k => ({p: cells[k], t: when[k], id: where[k][0].cells[where[k][1]]}));
     const built = this.coming.filter(b => !green.test(this.states[b.id].replace(/\[.*/, "")));      // trees may leave the picture, not the house
     [this.lo, this.hi] = subject((built.length > 20 ? built : this.coming.length ? this.coming : cells.map(p => ({p}))).map(b => b.p));
+    this.sky = skyOf(states);
     this.settled = 0;                          // blocks of `coming` that are in place
     this.now = -1;
   }
@@ -223,8 +241,8 @@ class Film {
     this.set(options);
   }
 
-  set({shape = "wide", seconds = 10, text = "", turn = true}) {
-    Object.assign(this, {seconds, text, turn, frames: Math.round(seconds * FPS)});
+  set({shape = "wide", seconds = 10, text = "", turn = true, sky = "auto"}) {
+    Object.assign(this, {seconds, text, turn, sky: SKIES[sky] ? sky : this.scene.sky, frames: Math.round(seconds * FPS)});
     [this.w, this.h] = SHAPES[shape];
     this.canvas.width = this.w; this.canvas.height = this.h;
     this.pen = this.canvas.getContext("2d", {alpha: false});
@@ -252,7 +270,7 @@ class Film {
     s.target = [this.middle[0], this.middle[1] - tall * 0.16 * (1 - near) - (this.text ? this.far * 0.03 : 0), this.middle[2]];
     s.frame(0);
     const p = this.pen, sky = p.createLinearGradient(0, 0, 0, this.h);
-    for (const [k, c] of [[0, "#7fabc9"], [0.62, "#c9dbe0"], [1, "#b4c2bd"]]) sky.addColorStop(k, c);
+    for (const [k, c] of SKIES[this.sky]) sky.addColorStop(k, c);
     p.fillStyle = sky;
     p.fillRect(0, 0, this.w, this.h);
     p.drawImage(s.canvas, 0, 0, this.w, this.h);
@@ -298,7 +316,7 @@ class Film {
     try {
       for (let i = 0; i < this.frames; i++) {
         const v = new VideoFrame(this.picture(i), {timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS)});
-        encoder.encode(v, {keyFrame: i % (FPS * 2) === 0});
+        encoder.encode(v, {keyFrame: i % FPS === 0});
         v.close();
         if (onstep((i + 1) / this.frames, this.canvas) === false) return null;
         do await breathe(); while (encoder.encodeQueueSize > 4 && !broken);

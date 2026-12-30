@@ -134,6 +134,17 @@ class Page(unittest.TestCase):
         self.assertEqual(self.js(f"return subject({json.dumps(yard)});"), [[0, 5, 0], [59, 5, 39]], "an even build shows whole")
         self.assertEqual(self.js("return subject([[3, 4, 5]]);"), [[3, 4, 5], [3, 4, 5]])
 
+    def sky(self, **blocks):
+        return self.js(f"return skyOf({json.dumps(['minecraft:' + n for n, k in blocks.items() for _ in range(k)])});")
+
+    def test_a_build_in_the_nether_has_the_sky_of_the_nether(self):
+        self.assertEqual(self.sky(netherrack=50, crimson_nylium=10, polished_blackstone_bricks=60, lava=20), "nether")
+        self.assertEqual(self.sky(warped_nylium=4, soul_sand=4, basalt=30, nether_bricks=30), "nether")
+        self.assertEqual(self.sky(grass_block=30, dirt=60, nether_bricks=100, netherrack=20), "day", "a portal in a meadow")
+        self.assertEqual(self.sky(stone_bricks=300, netherrack=3), "day", "a fireplace")
+        self.assertEqual(self.sky(nether_bricks=100, blackstone=40), "day", "no land: nobody knows where it stands")
+        self.assertEqual(self.sky(), "day")
+
     def test_the_words_share_the_lines(self):
         wrap = lambda text, most: self.js(f"return wrapped({json.dumps(text)}, {most}, s => s.length);")
         self.assertEqual(wrap("Wizard tower", 40), ["Wizard tower"])
@@ -213,7 +224,7 @@ class Keep(unittest.TestCase):
         path = live.film(shape="tall", seconds=8, text="Built in one evening", turn=False, timeout=30)
         t.join()
         self.assertTrue(os.path.isfile(path))
-        self.assertEqual({k: seen[0][k] for k in ("shape", "seconds", "text", "turn")}, {"shape": "tall", "seconds": 8, "text": "Built in one evening", "turn": False})
+        self.assertEqual({k: seen[0][k] for k in ("shape", "seconds", "text", "turn", "sky")}, {"shape": "tall", "seconds": 8, "text": "Built in one evening", "turn": False, "sky": "auto"})
         self.assertEqual(seen[1], [True, False])                                          # two pages open: one film
 
     def test_a_page_that_is_still_loading_is_waited_for(self):
@@ -243,7 +254,7 @@ class Keep(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "open the page"):
             live.film(timeout=1)
         self.srv.listeners = 1
-        for bad in ({"shape": "round"}, {"seconds": 0}, {"seconds": 900}, {"text": "x" * 500}):
+        for bad in ({"shape": "round"}, {"seconds": 0}, {"seconds": 900}, {"text": "x" * 500}, {"sky": "green"}):
             with self.assertRaises(ValueError):
                 live.film(timeout=5, **bad)
         t = threading.Thread(target=self.page, args=([], lambda i: self.post("/api/film_state", json.dumps({"id": i, "error": "no video here"}).encode())))
@@ -257,8 +268,8 @@ class Keep(unittest.TestCase):
         with mock.patch.object(client, "connect") as c, contextlib.redirect_stdout(out):
             c.return_value.film.return_value = "C:/films/a.mp4"
             from mcbuild.__main__ import main
-            self.assertEqual(main(["live", "film", "--shape", "square", "--seconds", "6", "--text", "Hi", "--still"]), 0)
-        c.return_value.film.assert_called_once_with(shape="square", seconds=6, text="Hi", turn=False)
+            self.assertEqual(main(["live", "film", "--shape", "square", "--seconds", "6", "--text", "Hi", "--still", "--sky", "nether"]), 0)
+        c.return_value.film.assert_called_once_with(shape="square", seconds=6, text="Hi", turn=False, sky="nether")
         self.assertIn("C:/films/a.mp4", out.getvalue())
 
 

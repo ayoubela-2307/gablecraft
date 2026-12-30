@@ -24,7 +24,7 @@ class ReportTests(unittest.TestCase):
     def test_a_link_to_a_new_issue_filled_in(self):
         r = self.make()
         url = urlparse(r["url"])
-        self.assertEqual((url.netloc, url.path), ("github.com", "/ayoubela-2307/gablecraft/issues/new"))
+        self.assertEqual((url.netloc, url.path), ("github.com", "/gablecraft/gablecraft/issues/new"))
         q = parse_qs(url.query)
         self.assertEqual(q["title"], ["cascade leaks"])
         self.assertEqual(q["labels"], ["bug"])
@@ -76,7 +76,7 @@ class ReportTests(unittest.TestCase):
                               "--what", "a door with no floor", "--expected", "door_step"],
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertIn("https://github.com/ayoubela-2307/gablecraft/issues/new?", out.stdout)
+        self.assertIn("https://github.com/gablecraft/gablecraft/issues/new?", out.stdout)
         self.assertIn("https://tally.so/r/aOBRx2?report=", out.stdout)
         self.assertIn("nothing was sent", out.stdout)
 

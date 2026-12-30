@@ -122,20 +122,21 @@ What they write in the page reaches you through `live wait`:
 
 The camera button at the top of the page makes a video: the land is there, the build rises on it block by block from the bottom while the
 camera goes round, and the end stays on the finished build. The user chooses the shape (wide, square, or tall for phones), 5 to 30
-seconds, a few words to show on it, and whether the camera turns. It begins from the side they are looking from. The MP4 has no sound; it
+seconds, a few words to show on it, whether the camera turns, and the sky: a build on netherrack or nylium gets that of the Nether by itself. It begins from the side they are looking from. The MP4 has no sound; it
 is made on their computer, sent nowhere, and kept in `~/Gablecraft/films/`, never over an earlier one.
 
 When they ask you for a video, make it yourself. **The page must be open**, it draws the film:
 
 ```bash
 # no-run
-python "<skill dir>/scripts/mcbuild" live film --shape tall --text "Wizard tower" [--seconds 12] [--still]
+python "<skill dir>/scripts/mcbuild" live film --shape tall --text "Wizard tower" [--seconds 12] [--still] [--sky nether]
 ```
 
 - It prints the path: send the file if you can. Allow 10 to 60 seconds, more for a very big build or a covered page.
-- In a script: `s.film(shape="square", seconds=8, text="", turn=True)` returns the path.
+- In a script: `s.film(shape="square", seconds=8, text="", turn=True, sky="auto")` returns the path.
 - Words on the film are the user's: do not add any they did not ask for.
 - "This browser cannot make an MP4 video": open the page in Chrome or Edge.
+- A Nether build without any land under it gets the blue sky: ask for `--sky nether`.
 - What counts as land is guessed: earth, water and bare rock piled up from the bottom. A build without any rises whole.
 
 ## Files

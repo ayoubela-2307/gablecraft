@@ -1,6 +1,6 @@
 # Tested redstone from Circuit Lab
 
-[Circuit Lab](https://github.com/ayoubela-2307/circuit-lab) is another skill, called `redstone` in Claude Code. It designs circuits and tries them in the real game,
+[Circuit Lab](https://github.com/gablecraft/circuit-lab) is another skill, called `redstone` in Claude Code. It designs circuits and tries them in the real game,
 without a window. `circuits` takes its mechanisms, sets them in a beautiful build, and **plays their trial again on the finished build**: walls painted, lamps hung, furniture in.
 Functions: [api.md](api.md), section "Mechanisms from Circuit Lab".
 

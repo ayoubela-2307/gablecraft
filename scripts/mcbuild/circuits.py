@@ -24,7 +24,7 @@ from .machines import SIDES, _TURNS, _join, _joins, _both, _remember, dust, mova
 from .transform import rotate_state
 
 Pos = Tuple[int, int, int]
-REPO = "https://github.com/ayoubela-2307/circuit-lab"
+REPO = "https://github.com/gablecraft/circuit-lab"
 DYES = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
 
 

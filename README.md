@@ -12,7 +12,7 @@ No Minecraft, mod or Python package needed to generate them: only Python 3.8+.
 <p align="center"><img src="docs/wizard_tower.webp" width="720" alt="A wizard's tower builds itself layer by layer, then a lever is pulled in its hall and a staircase comes out of the wall"></p>
 
 One line was all this Claude was given (in French), and it had never seen this project. The tower is furnished, and its hidden staircase works: it was tried inside the finished build, in the
-real game (Java 26.4.1), 10 times out of 10. That trial needs the sister skill [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab); the staircase itself comes with Gablecraft.
+real game (Java 26.4.1), 10 times out of 10. That trial needs the sister skill [Circuit Lab](https://github.com/gablecraft/circuit-lab); the staircase itself comes with Gablecraft.
 
 ## Gallery
 
@@ -64,14 +64,14 @@ and [Claude Code](https://code.claude.com/docs/en/setup).
 
 **claude.ai, free plan included**
 
-1. Download `gablecraft-skill.zip` from the [latest release](https://github.com/ayoubela-2307/gablecraft/releases/latest).
+1. Download `gablecraft-skill.zip` from the [latest release](https://github.com/gablecraft/gablecraft/releases/latest).
 2. In *Settings → Capabilities*, turn on code execution and file creation.
 3. In [*Customize → Skills*](https://claude.ai/customize/skills), add a skill and upload the zip.
 
 **Claude Code**
 
 ```bash
-git clone https://github.com/ayoubela-2307/gablecraft ~/.claude/skills/gablecraft
+git clone https://github.com/gablecraft/gablecraft ~/.claude/skills/gablecraft
 ```
 
 ## Use
@@ -174,7 +174,7 @@ textures).</sub></p>
 
 ### Real mechanisms, tried inside the build
 
-With its sister skill [Circuit Lab](https://github.com/ayoubela-2307/circuit-lab) (optional, Windows), a tavern gets a hidden door three wide and three high that looks like the cellar wall. The mechanism is then tried again in the real game, inside the
+With its sister skill [Circuit Lab](https://github.com/gablecraft/circuit-lab) (optional, Windows), a tavern gets a hidden door three wide and three high that looks like the cellar wall. The mechanism is then tried again in the real game, inside the
 finished build, and the answer says where a lamp or a wall disturbs it.
 
 ### Lights, alarms and words
@@ -255,7 +255,7 @@ and checked before it joins [the community recipes](references/recipes/community
 
 When Claude meets a bug of the skill itself, it offers a report: it writes it without your names or files, shows it to you, and gives
 you a link to a form filled in with it (no account needed) and one to a GitHub issue. Nothing is sent unless you press *Submit*. You can
-also use [the form](https://tally.so/r/aOBRx2) or [open an issue](https://github.com/ayoubela-2307/gablecraft/issues/new) yourself.
+also use [the form](https://tally.so/r/aOBRx2) or [open an issue](https://github.com/gablecraft/gablecraft/issues/new) yourself.
 
 ## Licences
 
