@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0 (2026-12-31)
+
+- `machines.secret_stairs(wall="tuff_bricks")`: the stairwell and the steps are dressed in the block of the room below, no more bare rock. Only what one sees changes.
+- The guide says how to put a secret room under a house that is already there, without cutting its cellar in two or touching the rest of the land.
+
 ## 0.31.1 (2026-12-30)
 
 - **Films have the sky of the Nether** when the build stands on netherrack, nylium or soul sand: dark red, with the glow of lava behind the towers. A box in the window, or `--sky`, changes it.

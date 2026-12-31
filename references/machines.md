@@ -93,6 +93,11 @@ finish(b, "cellar", formats=("litematic",))
   floor. Keep cellars, foundations and water out of there, or set the machine first and dig after.
 - **The levers:** `stairs.top` stands on the floor 4 blocks behind who goes down, on the right; `stairs.foot` on the wall at the bottom, on the left. Dress the
   upper one: between a barrel and a pillar, behind a chair, among other levers on a control desk. A lever alone in the middle of a floor tells everything.
+- **`wall`:** the block one sees in the stairwell, `wall="tuff_bricks"` for a cellar in tuff. Without it the rock of the place shows, with its veins of
+  diorite and granite. Only what is seen changes, not the whole mass. `tread` gives the steps another block.
+- **Do not cut the room above in two:** two rows of shelves with an aisle can leave one block to walk through, or none. Keep two free on one side.
+- **In a house that is already there,** compare with the file you loaded before you save: `physics.mend` corrects the whole land (grass under a block becomes
+  dirt). Put back what changed outside your works, the owner did not ask for it.
 - **`lamp`:** four full blocks that shine (default `ochre_froglight`), two in the walls of the stairwell and two at the end of the passage. Without them
   monsters appear in the dark under the steps. Take one that suits the place: `sea_lantern`, `shroomlight`, `waxed_copper_bulb[lit=true]`.
 - **Someone below when it shuts** pulls the lower lever. Someone on the steps falls: that is part of the charm.

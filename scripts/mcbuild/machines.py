@@ -308,7 +308,7 @@ class SecretStairs:
 
 
 def secret_stairs(b: Build, x: int, y: int, z: int, going: str = "east", depth: int = 8, tread=None, rim=None, lamp="ochre_froglight",
-                  rock=None) -> SecretStairs:
+                  rock=None, wall=None) -> SecretStairs:
     """A floor that opens on stairs: pull a lever, six blocks of the floor slide away and stairs two wide come out of both
     walls below; pull again, the steps go back in and the floor is whole. One lever above, one below, each works from either
     state, and both are held by a plain block. A copper bulb remembers (Minecraft 1.21 or later).
@@ -321,12 +321,14 @@ def secret_stairs(b: Build, x: int, y: int, z: int, going: str = "east", depth: 
     Under the floor the machine takes 17 blocks along the stairs for a depth of 8, 14 across: all rock when it is set.
     tread: the block of the steps, a plain full one (default: what the wall has there). lamp: a full block that shines, two in
     the walls of the stairwell and two at the end of the passage: no monster waits under the steps. Holes next to the machine
-    are filled with `rock` (default: what is most common there). Call keep(b) at the end."""
+    are filled with `rock` (default: what is most common there). wall: a plain full block for all that shows of the stairwell,
+    the steps too unless `tread` says otherwise; without it one sees the rock of the place. Call keep(b) at the end."""
     if going not in SIDES:
         raise ValueError(f"going must be one of {', '.join(SIDES)}, not {going!r}")
     if type(depth) is not int or not 5 <= depth <= 12:
         raise ValueError(f"depth must be from 5 to 12, not {depth!r}")
-    tread, rim, lamp, top = _plain("tread", tread), _plain("rim", rim), normalize(lamp), depth
+    wall = _plain("wall", wall)
+    tread, rim, lamp, top = _plain("tread", tread) or wall, _plain("rim", rim), normalize(lamp), depth
     if light_level(lamp) < 14 or not is_full(lamp) or "redstone_lamp" in lamp:
         raise ValueError(f"lamp must be a full block that shines, not {lamp}")
     facing = {"east": "south", "south": "west", "west": "north", "north": "east"}[going]
@@ -422,7 +424,16 @@ def secret_stairs(b: Build, x: int, y: int, z: int, going: str = "east", depth: 
             opened[(i, top, face - one)] = f"minecraft:sticky_piston[extended=false,facing={way}]"
             opened[(i, top, face)], opened[(i, top, face + one)] = leaf[(i, top, face + one)], AIR
             part.set(i, top, face + one, leaf[(i, top, face + one)])
-    return SecretStairs(site, dict(part.blocks), opened, top)
+    shut = dict(part.blocks)
+    if wall:                                             # what one sees from the way, in either state; the floor above keeps its own blocks
+        way = free | dug
+        steps = {(-n, n, k) for n in range(top - 2) for k in (-1, 0, 1, 2, 3, 4)}
+        for p in _beside(way) - way - steps:
+            if 0 <= p[1] < top:
+                for state in (shut, opened):
+                    if movable(state.get(p) or site.there(p)) and state.get(p) != lamp:
+                        state[p] = wall
+    return SecretStairs(site, shut, opened, top)
 
 
 class HiddenStairs:

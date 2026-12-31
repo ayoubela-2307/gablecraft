@@ -386,6 +386,25 @@ class SecretStairs(unittest.TestCase):
         self.assertTrue(all(b.get(*p) == "minecraft:bookshelf" for p in kerb))
         self.assertFalse(set(kerb) & set(s.cells))
 
+    def test_the_stairwell_is_dressed(self):
+        """wall: no bare rock shows from the steps, shut or open, and the machine is the same one."""
+        for going in self.TURN:
+            for depth in (5, 8, 12):
+                with self.subTest(going=going, depth=depth):
+                    _, bare = self.set_in(going, depth)
+                    b, s = self.set_in(going, depth, wall="tuff_bricks")
+                    x, y, z = s.foot
+                    for look, plain in ((s.close, bare.close), (s.open, bare.open)):
+                        look()
+                        plain()
+                        shown = [p for p in reached(b, (x, y, z)) if b.get(*p) == "minecraft:stone" and -depth <= p[1] < 0 and abs(p[0]) < 24 and abs(p[2]) < 24]
+                        self.assertEqual(shown, [], look.__name__)
+                        same = lambda t: t.replace("tuff_bricks", "stone")
+                        self.assertEqual({p: same(b.get(*p)) for p in bare.cells}, {p: bare.b.get(*p) for p in bare.cells})
+                    self.assertLess(sum(t == "minecraft:tuff_bricks" for t in b.blocks.values()), 45 * depth)
+        with self.assertRaises(ValueError):
+            self.set_in(wall="glass")
+
     def test_a_room_can_be_furnished_and_lit(self):
         b, s = self.set_in()
         light.brighten(b)
