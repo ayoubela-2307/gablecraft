@@ -103,6 +103,7 @@ Every build comes with renders (`_sw.png`, `_ne.png`) that Claude checks before 
 ### In game
 
 - **`.schem`**: put it in `config/worldedit/schematics/` (WorldEdit or FAWE), then `//schem load <name>` and `//paste`.
+- **A whole world** (Minecraft 26.4 or newer): ask for a map, open it in Singleplayer and walk in it, no mod needed.
 - **`.litematic`**: put it in `.minecraft/schematics/` and load it with Litematica.
 - **`.nbt`**: put it in `<world>/generated/minecraft/structures/` and load it with a structure block (only for builds up to 48 blocks per side).
 
@@ -206,6 +207,7 @@ all blocks up to 26.4. `python scripts/mcbuild setup` shows and sets all of it.
 ```bash
 python scripts/mcbuild render  build.schem --views sw,ne --pack MyPack.zip
 python scripts/mcbuild convert build.schem build.litematic
+python scripts/mcbuild world   build.litematic --name "My castle"
 python scripts/mcbuild info    build.litematic
 python scripts/mcbuild lint    build.nbt
 python scripts/mcbuild materials build.litematic --have my_blocks.txt

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0 (2027-01-01)
+
+- **A whole world to open in the game** (Minecraft 26.4 or newer): `world.save` writes a build as a world of its own, with rock below, the sea, fields or
+  nothing around, biomes, a start point, and a Nether if you like. No Litematica needed.
+- `world.travel`: signs that take who clicks them to another place. A sign that would lead into a wall or over a drop is refused.
+- One line for a schematic you already have: `mcbuild world castle.litematic --name "My castle"`.
+- A world that was opened, or that is not ours, is never replaced; a game too old for these files does not receive one.
+
 ## 0.32.0 (2026-12-31)
 
 - `machines.secret_stairs(wall="tuff_bricks")`: the stairwell and the steps are dressed in the block of the room below, no more bare rock. Only what one sees changes.

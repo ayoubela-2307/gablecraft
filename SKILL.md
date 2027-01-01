@@ -1,6 +1,6 @@
 ---
 name: gablecraft
-description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, and a live 3D editor in the browser where the user and Claude edit the same build. Use when the user asks for a Minecraft build, schematic, structure or map piece, wants a .schem, .litematic or .nbt file, gives screenshots, photos or a drawing to build from, or wants to open, view in 3D, edit, terraform, convert, render or improve an existing one.
+description: Design and build beautiful Minecraft structures (houses, towers, castles, bridges, villages, giant trees, any style) from precise or vague requests, and export them as Sponge .schem (WorldEdit), .litematic (Litematica) and vanilla structure .nbt files, with rendered PNG previews to check the result, a live 3D editor in the browser where the user and Claude edit the same build, or a whole world to open in the game. Use when the user asks for a Minecraft build, schematic, structure, map or world, wants a .schem, .litematic or .nbt file, gives screenshots, photos or a drawing to build from, or wants to open, view in 3D, edit, terraform, convert, render or improve an existing one.
 ---
 
 # Gablecraft: Minecraft builds that look good
@@ -168,6 +168,7 @@ about 100 blocks wide: more detail per part, slower and costlier.
 - The live 3D editor: [references/live-editor.md](references/live-editor.md)
 - Trees, woods, ground and outdoor details: [references/nature.md](references/nature.md)
 - Terraforming, changing land that is already there (hills, mountains, islands, canyons, caves, arches, cliffs, waterfalls, lakes, slopes, a level place): [references/terraforming.md](references/terraforming.md)
+- **A whole world to open in the game** ("a map", several builds in one land with roads, signs that travel, biomes, a Nether; Minecraft 26.4 or newer): [references/worlds.md](references/worlds.md)
 - Redstone inside a build (a secret door in a wall, a floor that opens on hidden stairs, a circuit from a file, lights that flash for ever, an alarm, a noise machine, what keeps them working): [references/machines.md](references/machines.md)
 - Any other mechanism (a hidden door 3x3, a sorter, a farm, stairs of any height): the skill Circuit Lab (`redstone`) tests it in the real game, `circuits` sets it in the build and tries the finished build there again: [references/circuit-lab.md](references/circuit-lab.md)
 - Recent blocks, up to 26.4, their version and substitutes: [references/new-blocks.md](references/new-blocks.md)
@@ -231,6 +232,7 @@ jetties, boats, lighthouse, net huts, streets on a slope), `modern_house.py` (cr
 # no-run
 python "<skill dir>/scripts/mcbuild" render  build.schem --out out/ --views sw,ne [--pack MyPack.zip]
 python "<skill dir>/scripts/mcbuild" convert build.schem build.litematic
+python "<skill dir>/scripts/mcbuild" world   build.litematic --name "My castle" --around grass   # to walk in it, 26.4+
 python "<skill dir>/scripts/mcbuild" info    build.litematic
 python "<skill dir>/scripts/mcbuild" lint    build.nbt
 python "<skill dir>/scripts/mcbuild" study   build.litematic

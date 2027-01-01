@@ -8,6 +8,7 @@ if __package__ in (None, ""):                      # run as `python scripts/mcbu
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     __package__ = "mcbuild"
 
+from mcbuild.build import Build  # noqa: E402
 from mcbuild.formats import load, release_of, save  # noqa: E402
 from mcbuild.render import VIEWS, render  # noqa: E402
 from mcbuild.render.textures import TextureChain  # noqa: E402
@@ -179,6 +180,22 @@ def cmd_convert(args):
     print(args.out_file)
 
 
+def cmd_world(args):
+    from . import land, world
+    b = load(args.file)
+    ground = land.read(b)
+    (x0, y0, z0), (w, _, l) = b.bounds()
+    rim = sorted(y for (x, z), y in ground.items() if x in (x0, x0 + w - 1) or z in (z0, z0 + l - 1))
+    dy = 64 - (args.ground if args.ground is not None else rim[len(rim) // 2] if rim else y0 - 1)      # a build without land stands on the grass
+    moved = Build(b.name)
+    moved.paste(b, -x0 - w // 2, dy, -z0 - l // 2)
+    spawn = None
+    if not rim:
+        spawn = (0, 65, l - l // 2 + 3)              # before its south side
+    world.save(moved, args.name or os.path.splitext(os.path.basename(args.file))[0], spawn=spawn, around=args.around, mode=args.mode, biome=args.biome,
+               folder=args.out)
+
+
 def cmd_render(args):
     views = [v.strip() for v in args.views.split(",") if v.strip()]
     bad = [v for v in views if v not in VIEWS]
@@ -277,6 +294,16 @@ def main(argv=None):
     c.add_argument("out_file")
     c.add_argument("--version", help="target Minecraft version, e.g. 1.21.1 (default: latest)")
     c.set_defaults(func=cmd_convert)
+
+    w = sub.add_parser("world", help="a schematic as a world to walk in (Minecraft 26.4 or newer)")
+    w.add_argument("file")
+    w.add_argument("--name", help="name of the world (default: the file's)")
+    w.add_argument("--around", default="grass", help="grass (default), sea or void")
+    w.add_argument("--mode", default="creative", help="creative (default), adventure or survival")
+    w.add_argument("--biome", default="plains")
+    w.add_argument("--ground", type=int, help="the height of its ground in the file, from 0 (default: found on its border)")
+    w.add_argument("--out", help="where to write it (default: the saves of the user's game)")
+    w.set_defaults(func=cmd_world)
 
     i = sub.add_parser("info", help="size and block list")
     i.add_argument("file")

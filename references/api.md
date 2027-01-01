@@ -207,6 +207,13 @@ How to use it all: [nature.md](nature.md).
 `nature.river(b, ground, points_xz, width=5, depth=2, seed=0, decor=True)` — a river along a smooth curve through the points, carved into the terrain at one water level, deeper in the middle, sloping banks, closed ends, reeds and lily pads; updates `ground` (the bed under water) and returns the wet `(x, z)` cells. Call it right after `terrain`. With the ground of `land.read`, a river that starts or ends in a lake or a pool takes its level and joins it. See the [river](recipes/river.md) recipe.
 `nature.pond(b, cx, cz, r, ground, depth=2, seed=0, decor=True)` — carves and fills a pond with a living bank; updates `ground`.
 
+## A world to open in the game (`from mcbuild import world`)
+
+Needs Minecraft 26.4 or newer. How to plan one: [worlds.md](worlds.md).
+
+`world.save(b, name, spawn=None, yaw=180, around='sea', level=None, biome='plains', biomes=(), nether=None, nether_biome='nether_wastes', mode='creative', seed=0, version=None, folder=None)` — writes the build as a world at its own coordinates (sea at y=62) and returns the folder. `around`: sea, grass, void; `mode`: creative, adventure, survival. Never replaces a world that was opened.
+`world.travel(b, x, y, z, facing, lines, to, yaw=0, dim=None, wood='oak', colour='black')` — a sign that takes who clicks it to the block `to`; `dim="nether"` or `"overworld"` to change dimension. Place these last.
+
 ## Changing land that exists (`from mcbuild import land`)
 
 `area`: cells `(x, z)` or `(x, y, z)` (the selection of the editor), or two opposite corners. Each tool updates `ground` and returns the `(x, z)` columns changed. How to choose: [terraforming.md](terraforming.md).

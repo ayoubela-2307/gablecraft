@@ -12,6 +12,7 @@ class Words(NamedTuple):
     lines: Tuple[str, str, str, str]
     colour: str = "black"
     glow: bool = False
+    go: tuple = ()                                   # where a click leads, see world.travel
 
 
 class Cells(dict):

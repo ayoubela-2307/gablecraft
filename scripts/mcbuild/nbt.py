@@ -126,16 +126,22 @@ def _w_payload(out, tag: int, v) -> None:
         raise ValueError(f"bad tag {tag}")
 
 
-def write_nbt(path: str, root: dict, root_name: str = "") -> None:
-    """Write a gzip-compressed NBT file whose root is a compound."""
+def to_bytes(root: dict, root_name: str = "") -> bytes:
+    """The root compound as it is in a file, not compressed."""
     buf = io.BytesIO()
     buf.write(struct.pack(">b", TAG_COMPOUND))
     _w_str(buf, root_name)
     _w_payload(buf, TAG_COMPOUND, root)
+    return buf.getvalue()
+
+
+def write_nbt(path: str, root: dict, root_name: str = "") -> None:
+    """Write a gzip-compressed NBT file whose root is a compound."""
+    data = to_bytes(root, root_name)
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     with gzip.open(path, "wb") as f:
-        f.write(buf.getvalue())
+        f.write(data)
 
 
 # ---------------------------------------------------------------------------
